@@ -1,12 +1,24 @@
 "use client"
 
-import { memo, useMemo } from "react"
+import { memo } from "react"
 import { cn } from "cn"
 
 import type { StreamResult } from "@/stream"
 import { calculateResultMetrics } from "@/stream/core/analysis"
 
 import { formatDate } from "./format"
+
+type Metrics = ReturnType<typeof calculateResultMetrics>
+const metricsCache = new WeakMap<StreamResult, Metrics>()
+
+function getMetrics(result: StreamResult): Metrics {
+  let m = metricsCache.get(result)
+  if (!m) {
+    m = calculateResultMetrics(result)
+    metricsCache.set(result, m)
+  }
+  return m
+}
 
 export const ResultCard = memo(function ResultCard({
   result,
@@ -17,8 +29,8 @@ export const ResultCard = memo(function ResultCard({
   selected: boolean
   onSelect: (id: string) => void
 }) {
-  const metrics = useMemo(() => calculateResultMetrics(result), [result])
 
+  const metrics = getMetrics(result)
   return (
     <button
       type="button"

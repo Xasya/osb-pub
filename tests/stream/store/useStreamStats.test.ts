@@ -9,10 +9,11 @@ vi.mock("@/stream/storage/indexedDB", () => ({
   clearStore: vi.fn(),
 }))
 
-import { writeHistoryItem } from "@/stream/storage/history"
+import { removeHistoryItem, writeHistoryItem } from "@/stream/storage/history"
 import { useStreamStats } from "@/stream/store/useStreamStats"
 
 const writeHistoryItemMock = writeHistoryItem as ReturnType<typeof vi.fn>
+const removeHistoryItemMock = removeHistoryItem as ReturnType<typeof vi.fn>
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
 let autoStopCallback: (() => void) | undefined
 const windowStub = {
@@ -43,8 +44,10 @@ beforeEach(() => {
       unstableRate: 0,
     },
     history: [],
+    historyTotal: null,
   })
   writeHistoryItemMock.mockReset()
+  removeHistoryItemMock.mockReset()
   autoStopCallback = undefined
 })
 
@@ -60,6 +63,35 @@ afterEach(async () => {
 })
 
 describe("stream stats lifecycle", () => {
+  it("decrements the total history count when a listed result is removed", async () => {
+    const result = (id: string) => ({
+      id,
+      date: 1,
+      mode: "time" as const,
+      limit: 10,
+      duration: 10,
+      events: [],
+    })
+    useStreamStats.setState({
+      history: [result("first"), result("second")],
+      historyTotal: 12,
+    })
+
+    await useStreamStats.getState().removeHistory("first")
+
+    expect(removeHistoryItemMock).toHaveBeenCalledWith("first")
+    expect(useStreamStats.getState().history).toHaveLength(1)
+    expect(useStreamStats.getState().historyTotal).toBe(11)
+  })
+
+  it("does not decrement the total history count for an unlisted result", async () => {
+    useStreamStats.setState({ historyTotal: 12 })
+
+    await useStreamStats.getState().removeHistory("shared-result")
+
+    expect(useStreamStats.getState().historyTotal).toBe(12)
+  })
+
   it("waits for held keys to release after the time limit and ignores later presses", async () => {
     writeHistoryItemMock.mockResolvedValue(undefined)
     const stats = useStreamStats.getState()

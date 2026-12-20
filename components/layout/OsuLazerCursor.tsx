@@ -33,6 +33,7 @@ export default function OsuCursor({ showDebug = false }: OsuCursorProps) {
 
   const DRAG_START_THRESHOLD = 10
   const FLOATING_THRESHOLD = 60
+  const DRAG_SCROLL_CLICK_THRESHOLD = 6
 
   const dragRotationStateRef = useRef<DragRotationState>("NotDragging")
   const rotationCenterRef = useRef({ x: 0, y: 0 })
@@ -40,6 +41,15 @@ export default function OsuCursor({ showDebug = false }: OsuCursorProps) {
   const isMouseDownRef = useRef(false)
   const pendingRotationRef = useRef(0)
   const rotationFrameRef = useRef<number | null>(null)
+  const dragScrollTargetRef = useRef<HTMLElement | null>(null)
+  const dragScrollPositionRef = useRef({ x: 0, y: 0 })
+  const dragScrollVelocityRef = useRef({ x: 0, y: 0 })
+  const dragScrollDistanceRef = useRef(0)
+  const dragScrollTimeRef = useRef(0)
+  const isDragScrollingRef = useRef(false)
+  const scrollInertiaFrameRef = useRef<number | null>(null)
+  const suppressClickRef = useRef(false)
+  const suppressClickTimeoutRef = useRef<number | null>(null)
 
   useEffect(() => {
     dragRotationStateRef.current = dragRotationState
@@ -58,24 +68,129 @@ export default function OsuCursor({ showDebug = false }: OsuCursorProps) {
 
     const previousBodyCursor = document.body.style.cursor
     document.body.style.cursor = "none"
-    const style = document.createElement("style")
-    style.textContent = /* css */ `
+    const cursorStyle = document.createElement("style")
+    cursorStyle.textContent = /* css */ `
       &, * {
         cursor: none;
       }
     `
+    document.head.appendChild(cursorStyle)
 
-    document.head.appendChild(style)
+    const selectionStyle = document.createElement("style")
+    const updateTextSelection = (allowSelection: boolean) => {
+      selectionStyle.textContent = allowSelection
+        ? ""
+        : /* css */ `
+      &, * {
+        user-select: none;
+        -webkit-user-select: none;
+      }
+    `
+    }
+    updateTextSelection(false)
+    document.head.appendChild(selectionStyle)
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Control") updateTextSelection(true)
+    }
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (e.key === "Control") updateTextSelection(false)
+    }
+    const handleWindowBlur = () => updateTextSelection(false)
+
+    window.addEventListener("keydown", handleKeyDown)
+    window.addEventListener("keyup", handleKeyUp)
+    window.addEventListener("blur", handleWindowBlur)
 
     return () => {
-      style.remove()
+      cursorStyle.remove()
+      selectionStyle.remove()
       document.body.style.cursor = previousBodyCursor
+      window.removeEventListener("keydown", handleKeyDown)
+      window.removeEventListener("keyup", handleKeyUp)
+      window.removeEventListener("blur", handleWindowBlur)
     }
   }, [settings.cursor.visible])
 
   useEffect(() => {
     cursorX.set(window.innerWidth / 2)
     cursorY.set(window.innerHeight / 2)
+
+    const stopScrollInertia = () => {
+      if (scrollInertiaFrameRef.current !== null) {
+        cancelAnimationFrame(scrollInertiaFrameRef.current)
+        scrollInertiaFrameRef.current = null
+      }
+    }
+
+    const startScrollInertia = () => {
+      const target = dragScrollTargetRef.current
+      if (
+        !target ||
+        Math.hypot(dragScrollVelocityRef.current.x, dragScrollVelocityRef.current.y) < 0.02
+      ) {
+        dragScrollTargetRef.current = null
+        return
+      }
+
+      let previousTime = performance.now()
+      const animate = (time: number) => {
+        const currentTarget = dragScrollTargetRef.current
+        if (!currentTarget) {
+          scrollInertiaFrameRef.current = null
+          return
+        }
+
+        const elapsed = Math.min(time - previousTime, 32)
+        previousTime = time
+        const velocity = dragScrollVelocityRef.current
+        const previousScrollLeft = currentTarget.scrollLeft
+        const previousScrollTop = currentTarget.scrollTop
+
+        currentTarget.scrollLeft += velocity.x * elapsed
+        currentTarget.scrollTop += velocity.y * elapsed
+
+        if (currentTarget.scrollLeft === previousScrollLeft) velocity.x = 0
+        if (currentTarget.scrollTop === previousScrollTop) velocity.y = 0
+
+        const friction = Math.pow(0.92, elapsed / 16.67)
+        velocity.x *= friction
+        velocity.y *= friction
+
+        if (Math.hypot(velocity.x, velocity.y) < 0.02) {
+          scrollInertiaFrameRef.current = null
+          dragScrollTargetRef.current = null
+          return
+        }
+
+        scrollInertiaFrameRef.current = requestAnimationFrame(animate)
+      }
+
+      scrollInertiaFrameRef.current = requestAnimationFrame(animate)
+    }
+
+    const clearScrollDrag = () => {
+      isDragScrollingRef.current = false
+      dragScrollTargetRef.current = null
+      dragScrollVelocityRef.current = { x: 0, y: 0 }
+      dragScrollDistanceRef.current = 0
+    }
+
+    const clearClickSuppression = () => {
+      suppressClickRef.current = false
+      if (suppressClickTimeoutRef.current !== null) {
+        window.clearTimeout(suppressClickTimeoutRef.current)
+        suppressClickTimeoutRef.current = null
+      }
+    }
+
+    const handleClick = (e: MouseEvent) => {
+      if (!suppressClickRef.current) return
+
+      clearClickSuppression()
+      e.preventDefault()
+      e.stopPropagation()
+    }
 
     const isOverScrollbar = (x: number, y: number) => {
       let element = document.elementFromPoint(x, y) as HTMLElement | null
@@ -111,6 +226,30 @@ export default function OsuCursor({ showDebug = false }: OsuCursorProps) {
         setIsCursorOnPage(false)
         return
       }
+
+      if (e.ctrlKey && isDragScrollingRef.current) {
+        clearScrollDrag()
+      }
+
+      const dragScrollTarget = dragScrollTargetRef.current
+      if (isDragScrollingRef.current && dragScrollTarget) {
+        const deltaX = dragScrollPositionRef.current.x - e.clientX
+        const deltaY = dragScrollPositionRef.current.y - e.clientY
+        dragScrollTarget.scrollLeft += deltaX
+        dragScrollTarget.scrollTop += deltaY
+        dragScrollDistanceRef.current += Math.hypot(deltaX, deltaY)
+
+        const currentTime = performance.now()
+        const elapsed = Math.max(currentTime - dragScrollTimeRef.current, 1)
+        const instantaneousVelocity = { x: deltaX / elapsed, y: deltaY / elapsed }
+        dragScrollVelocityRef.current = {
+          x: dragScrollVelocityRef.current.x * 0.65 + instantaneousVelocity.x * 0.35,
+          y: dragScrollVelocityRef.current.y * 0.65 + instantaneousVelocity.y * 0.35,
+        }
+        dragScrollTimeRef.current = currentTime
+        dragScrollPositionRef.current = { x: e.clientX, y: e.clientY }
+      }
+
       cursorX.set(e.clientX)
       cursorY.set(e.clientY)
 
@@ -166,11 +305,47 @@ export default function OsuCursor({ showDebug = false }: OsuCursorProps) {
     }
 
     const handlePointerDown = (e: PointerEvent) => {
+      clearClickSuppression()
+      stopScrollInertia()
+      dragScrollTargetRef.current = null
+      isDragScrollingRef.current = false
+      dragScrollVelocityRef.current = { x: 0, y: 0 }
+      dragScrollDistanceRef.current = 0
+
       if (e.pointerType === "touch") return
       if (isOverScrollbar(e.clientX, e.clientY)) {
         setIsCursorOnPage(false)
         return
       }
+
+      isDragScrollingRef.current = e.button === 0 && !e.ctrlKey
+      if (e.button === 0 && !e.ctrlKey) {
+        let element = e.target instanceof Element ? e.target : null
+        while (element && element !== document.body) {
+          if (element instanceof HTMLElement) {
+            const style = window.getComputedStyle(element)
+            const canScrollX = style.overflowX === "auto" || style.overflowX === "scroll"
+            const canScrollY = style.overflowY === "auto" || style.overflowY === "scroll"
+
+            if (
+              (canScrollX && element.scrollWidth > element.clientWidth) ||
+              (canScrollY && element.scrollHeight > element.clientHeight)
+            ) {
+              break
+            }
+          }
+
+          element = element.parentElement
+        }
+
+        dragScrollTargetRef.current =
+          element instanceof HTMLElement && element !== document.body
+            ? element
+            : (document.scrollingElement as HTMLElement | null)
+        dragScrollPositionRef.current = { x: e.clientX, y: e.clientY }
+        dragScrollTimeRef.current = performance.now()
+      }
+
       setIsMouseDown(true)
       const nextRotationCenter = { x: e.clientX, y: e.clientY }
       rotationCenterRef.current = nextRotationCenter
@@ -181,7 +356,26 @@ export default function OsuCursor({ showDebug = false }: OsuCursorProps) {
       setScale(0.9)
     }
 
-    const handleMouseUp = () => {
+    const finishPointerInteraction = (allowInertia: boolean) => {
+      const wasDragScroll = dragScrollDistanceRef.current > DRAG_SCROLL_CLICK_THRESHOLD
+      isDragScrollingRef.current = false
+
+      if (wasDragScroll && allowInertia) {
+        suppressClickRef.current = true
+        if (suppressClickTimeoutRef.current !== null) {
+          window.clearTimeout(suppressClickTimeoutRef.current)
+        }
+        suppressClickTimeoutRef.current = window.setTimeout(() => {
+          clearClickSuppression()
+        }, 500)
+        startScrollInertia()
+      } else {
+        stopScrollInertia()
+        dragScrollTargetRef.current = null
+        dragScrollVelocityRef.current = { x: 0, y: 0 }
+      }
+      dragScrollDistanceRef.current = 0
+
       if (!isMouseDownRef.current) return
 
       if (rotationFrameRef.current !== null) {
@@ -200,6 +394,12 @@ export default function OsuCursor({ showDebug = false }: OsuCursorProps) {
       }
 
       if (showDebug) setDistance(0)
+    }
+
+    const handlePointerUp = () => finishPointerInteraction(true)
+    const handlePointerCancel = () => finishPointerInteraction(false)
+    const handleWindowBlur = () => {
+      finishPointerInteraction(false)
     }
 
     const handlePointerEnter = (e: PointerEvent) => {
@@ -228,16 +428,26 @@ export default function OsuCursor({ showDebug = false }: OsuCursorProps) {
 
     document.addEventListener("pointermove", handlePointerMove)
     document.addEventListener("pointerdown", handlePointerDown)
-    document.addEventListener("pointerup", handleMouseUp)
-    document.addEventListener("pointercancel", handleMouseUp)
+    document.addEventListener("pointerup", handlePointerUp)
+    document.addEventListener("pointercancel", handlePointerCancel)
+    document.addEventListener("click", handleClick, true)
+    window.addEventListener("blur", handleWindowBlur)
     document.documentElement.addEventListener("pointerenter", handlePointerEnter)
     document.documentElement.addEventListener("pointerleave", handlePointerLeave)
 
     return () => {
       document.removeEventListener("pointermove", handlePointerMove)
       document.removeEventListener("pointerdown", handlePointerDown)
-      document.removeEventListener("pointerup", handleMouseUp)
-      document.removeEventListener("pointercancel", handleMouseUp)
+      document.removeEventListener("pointerup", handlePointerUp)
+      document.removeEventListener("pointercancel", handlePointerCancel)
+      document.removeEventListener("click", handleClick, true)
+      window.removeEventListener("blur", handleWindowBlur)
+      stopScrollInertia()
+      clearScrollDrag()
+      if (suppressClickTimeoutRef.current !== null) {
+        window.clearTimeout(suppressClickTimeoutRef.current)
+        suppressClickTimeoutRef.current = null
+      }
       document.documentElement.removeEventListener("pointerenter", handlePointerEnter)
       document.documentElement.removeEventListener("pointerleave", handlePointerLeave)
       if (cursorTimeoutRef.current) {
@@ -321,12 +531,13 @@ export default function OsuCursor({ showDebug = false }: OsuCursorProps) {
       {/* Debug Rotation Center Marker */}
       {mounted && settings.cursor.visible && showDebug && dragRotationState !== "NotDragging" && (
         <motion.div
-          className="fixed pointer-events-none z-9998 rounded-full bg-gray-500/50"
+          className="fixed pointer-events-none rounded-full bg-gray-500/50"
           style={{
             left: rotationCenter.x - DRAG_START_THRESHOLD,
             top: rotationCenter.y - DRAG_START_THRESHOLD,
             width: DRAG_START_THRESHOLD * 2,
             height: DRAG_START_THRESHOLD * 2,
+            zIndex: 2147483647,
           }}
           initial={{ opacity: 0, scale: 0 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -336,7 +547,7 @@ export default function OsuCursor({ showDebug = false }: OsuCursorProps) {
 
       {/* Debug */}
       {mounted && settings.cursor.visible && showDebug && (
-        <div className="fixed top-2 right-2 z-10001 bg-[#1f1f1f] p-4 text-white rounded-lg border border-white/10 font-mono text-sm">
+        <div className="fixed top-21 right-18 z-10001 bg-[rgb(31,31,31)]/50 backdrop-blur-md p-4 text-white rounded-lg border border-white/10 font-mono text-sm">
           <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1">
             <span className="text-gray-500 text-right">isCursorOnPage</span>
             <span className={`font-bold ${isCursorOnPage ? "text-green-400" : "text-red-400"}`}>

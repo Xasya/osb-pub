@@ -1,5 +1,5 @@
 "use client"
-import "./globals.css"
+import "@/styles/globals.css"
 import { ViewTransition } from "react"
 
 export default function Template({ children }: { children: React.ReactNode }) {

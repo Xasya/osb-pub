@@ -184,7 +184,16 @@ export const useStreamStats = create<State>((set, get) => ({
 
   removeHistory: async (id) => {
     await removeHistoryItem(id)
-    set((state) => ({ history: state.history.filter((result) => result.id !== id) }))
+    set((state) => {
+      const exists = state.history.some((result) => result.id === id)
+      return {
+        history: state.history.filter((result) => result.id !== id),
+        historyTotal:
+          state.historyTotal === null
+            ? null
+            : Math.max(0, state.historyTotal - (exists ? 1 : 0)),
+      }
+    })
   },
 
   clearHistory: async () => {

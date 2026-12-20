@@ -77,7 +77,12 @@ export default function MainPage() {
     live.running || live.tapCount > 0 ? live.unstableRate : (lastResultMetrics?.unstableRate ?? 0)
 
   return (
-    <main className="flex h-screen min-h-0 flex-col">
+    <motion.main
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ opacity: { duration: 0.25 } }}
+      className="flex h-screen min-h-0 flex-col"
+    >
       <AnimatePresence initial={false}>
         {sidebar && (
           <motion.aside
@@ -135,6 +140,6 @@ export default function MainPage() {
           </div>
         </div>
       </div>
-    </main>
+    </motion.main>
   )
 }

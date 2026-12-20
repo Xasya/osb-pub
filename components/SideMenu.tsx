@@ -32,7 +32,12 @@ export function SideMenu() {
   if (width < 540) return
 
   return (
-    <aside className="w-16 border-l border-white/5">
+    <motion.aside
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ opacity: { duration: 0.25 } }}
+      className="w-16 border-l border-white/5"
+    >
       <div className="flex h-full flex-col items-center gap-2 pt-6 pb-2">
         <Link
           href="/"
@@ -111,6 +116,6 @@ export function SideMenu() {
           </motion.div>
         </AnimatePresence>
       </div>
-    </aside>
+    </motion.aside>
   )
 }

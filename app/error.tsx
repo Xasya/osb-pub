@@ -14,9 +14,9 @@ export default function Error({
   }, [error])
 
   return (
-    <main className="flex min-h-screen flex-1 flex-col items-center justify-center gap-6 px-6 font-torus-bold">
+    <div className="flex min-h-screen flex-1 flex-col items-center justify-center gap-6 px-6 font-torus-bold">
       <div className="text-center">
-        <p className="mb-4 text-7xl font-medium text-[#ec5fac]">500</p>
+        <p className="mb-4 text-8xl font-medium text-[rgb(255,120,200)]">500</p>
         <h1 className="mb-2 text-3xl font-medium text-white">Something went wrong</h1>
         <p className="text-sm text-zinc-400">
           An unexpected error occurred. You can try again.
@@ -29,6 +29,6 @@ export default function Error({
       >
         Try again
       </Button>
-    </main>
+    </div>
   )
 }

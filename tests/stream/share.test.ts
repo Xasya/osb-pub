@@ -134,7 +134,7 @@ describe("result sharing", () => {
   it("extracts share values from generated URLs, legacy URLs, JSON, and raw tokens", () => {
     expect(extractShareValue("https://share.test/share/abc_123")).toBe("abc_123")
     expect(extractShareValue(`https://share.test/history?${SHARE_PARAM}=abc_123`)).toBe("abc_123")
-    expect(extractShareValue(`https://share.test/history?${SHARE_PARAM}=abc_123`)).toBeNull()
+    expect(extractShareValue("https://share.test/history?qwe=abc_123")).toBeNull()
     expect(extractShareValue('{"r":"abc_123"}')).toBe("abc_123")
     expect(extractShareValue("abc_123")).toBe("abc_123")
     expect(extractShareValue("not a share link")).toBeNull()

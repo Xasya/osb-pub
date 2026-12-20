@@ -85,7 +85,12 @@ function HistoryPage() {
   }, [removeHistory, selectedResult, sharedResult])
 
   return (
-    <div className="max-h-dvh flex flex-col overflow-hidden">
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ opacity: { duration: 0.25 } }}
+      className="max-h-dvh flex flex-col overflow-hidden"
+    >
       <div className="h-16 border-b border-white/6 bg-linear-to-b from-white/2 to-transparent py-4">
         <div className="flex justify-between gap-4 pl-6 pr-4">
           <button
@@ -219,7 +224,7 @@ function HistoryPage() {
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </motion.div>
   )
 }
 
