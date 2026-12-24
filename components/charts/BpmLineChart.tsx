@@ -36,7 +36,7 @@ function ChartModeTabs({
 }) {
   return (
     <div
-      className="inline-flex shrink-0 rounded-md bg-zinc-800/80 p-0.5"
+      className="inline-flex shrink-0 rounded-md bg-foreground/10 p-0.5"
       role="tablist"
       aria-label={label}
     >
@@ -47,11 +47,10 @@ function ChartModeTabs({
             role="tab"
             aria-selected={value === mode}
             onClick={() => onChange(mode)}
-            className={`flex items-center rounded-sm px-2.5 py-1 text-xs font-semibold capitalize transition-colors ${
-              value === mode
-                ? "bg-accent/20 text-accent-foreground"
-                : "text-zinc-400 hover:bg-white/5 hover:text-zinc-100"
-            }`}
+            className={`flex items-center rounded-sm px-2.5 py-1 text-xs font-semibold capitalize transition-colors ${value === mode
+              ? "bg-accent/15 text-accent-foreground"
+              : "text-foreground/50 hover:bg-foreground/5 hover:text-foreground/90"
+              }`}
           >
             <span className="relative bottom-px">{mode}</span>
             {mode === "rolling" && <HelpCircleIcon size={12} className="relative ml-1" />}
@@ -134,39 +133,39 @@ function ChartTooltip({
 
   return (
     <div className="w-80 space-y-2">
-      <div className="flex items-center font-bold justify-between border-b border-accent-foreground/10 pb-2.5">
+      <div className="flex items-center font-bold justify-between border-b border-foreground/10 pb-2.5">
         <p className="text-xs uppercase tracking-wider">Clicks</p>
-        <span className="flex items-center text-sm font-semibold text-accent-foreground">
+        <span className="flex items-center text-sm font-semibold text-foreground">
           {clickIndex}
-          <span className="mx-1 text-accent-foreground/60"><ArrowRight size={12} /></span>
+          <span className="mx-1 text-foreground/60"><ArrowRight size={12} /></span>
           {clickIndex + 1}
         </span>
 
-        <span className="font-mono text-sm tabular-nums text-accent-foreground">
+        <span className="font-mono text-sm tabular-nums text-foreground">
           {time.toFixed(2)}
-          <span className="ml-1 text-xs text-accent-foreground/35">sec</span>
+          <span className="ml-1 text-xs text-foreground/35">sec</span>
         </span>
       </div>
 
       <div className="grid grid-cols-3 gap-2">
-        <div className="rounded-md bg-white/7 px-2 py-1.5">
-          <div className="text-[9px] uppercase tracking-wider text-zinc-500">BPM</div>
-          <div className="text-lg font-semibold text-pink-300">
+        <div className="rounded-md bg-foreground/10 px-2 py-1.5">
+          <div className="text-[9px] uppercase tracking-wider text-foreground/40">BPM</div>
+          <div className="text-lg font-semibold text-accent">
             {bpmValue === null ? "—" : bpmValue.toFixed(1)}
           </div>
         </div>
-        <div className="rounded-md bg-white/7 px-2 py-1.5">
-          <div className="text-[9px] uppercase tracking-wider text-zinc-500">UR</div>
-          <div className="text-lg font-semibold text-yellow-200">
+        <div className="rounded-md bg-foreground/10 px-2 py-1.5">
+          <div className="text-[9px] uppercase tracking-wider text-foreground/40">UR</div>
+          <div className="text-lg font-semibold text-yellow-text">
             {urValue === null ? "—" : urValue.toFixed(0)}
-            {urValue === null ? null : <span className="ml-0.5 text-[10px] text-zinc-400">ms</span>}
+            {urValue === null ? null : <span className="ml-0.5 text-[10px] text-foreground/50">ms</span>}
           </div>
         </div>
-        <div className="rounded-md bg-white/7 px-2 py-1.5">
-          <div className="text-[9px] uppercase tracking-wider text-zinc-500">Difference</div>
-          <div className="text-lg font-semibold text-sky-300">
+        <div className="rounded-md bg-foreground/10 px-2 py-1.5">
+          <div className="text-[9px] uppercase tracking-wider text-foreground/40">Difference</div>
+          <div className="text-lg font-semibold text-sky-text">
             {point.interval.toFixed(0)}
-            <span className="ml-0.5 text-[10px] text-zinc-400">ms</span>
+            <span className="ml-0.5 text-[10px] text-foreground/50">ms</span>
           </div>
         </div>
       </div>
@@ -177,7 +176,7 @@ function ChartTooltip({
         role="img"
         aria-label="Piano Roll"
       >
-        <rect width="220" height="40" rx="4" fill="rgba(255,255,255,.08)" />
+        <rect width="220" height="40" rx="4" fill="var(--foreground)" fillOpacity=".08" />
         {Array.from({ length: 12 }).map((_, lineIndex) => (
           <line
             key={lineIndex}
@@ -185,7 +184,7 @@ function ChartTooltip({
             y1={0}
             x2={lineIndex * 22}
             y2={40}
-            stroke="rgba(255,255,255,.08)"
+            stroke="var(--foreground)" strokeOpacity=".08"
           />
         ))}
         {renderLane("k1", 0, "#ff66aa")}
@@ -444,7 +443,7 @@ export const BpmLineChart = memo(function BpmLineChart({
         {
           stroke: "#71717a",
           grid: {
-            stroke: "rgba(255,255,255,.08)",
+            stroke: "rgba(150,150,150,.25)",
             dash: [4, 4],
           },
           values: (_: any, splits: any) => splits.map((v: any) => `${Math.round(v)}`),
@@ -469,7 +468,7 @@ export const BpmLineChart = memo(function BpmLineChart({
         />
       }
     >
-      <div ref={hostRef} className="w-full flex-1 min-w-0 overflow-hidden">
+      <div ref={hostRef} className="w-full flex-1 overflow-hidden">
         {width > 0 && data ? (
           <UplotReact options={{ ...options, width }} data={data} resetScales={false} />
         ) : (

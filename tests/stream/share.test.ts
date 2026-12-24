@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import {
   buildShareUrl,
   decodeResult,
@@ -7,7 +7,10 @@ import {
   extractShareValue,
   SHARE_PARAM,
 } from "@/stream/share"
+import { transformShareBytes } from "@/stream/share/shareCodec"
 import type { StreamResult } from "@/stream"
+
+afterEach(() => vi.unstubAllGlobals())
 
 const result: StreamResult = {
   id: "d7ec43b2-b9ea-47fb-ac54-3c61d7366e49",
@@ -111,6 +114,21 @@ describe("result sharing", () => {
     expect(await decodeShare("not-valid-data")).toBeNull()
   })
 
+  it("limits transformed output when a maximum is provided", async () => {
+    const compressed = await transformShareBytes(
+      new Uint8Array(1024),
+      new CompressionStream("deflate-raw"),
+    )
+
+    await expect(
+      transformShareBytes(
+        compressed,
+        new DecompressionStream("deflate-raw"),
+        128,
+      ),
+    ).rejects.toThrow("Share data too large")
+  })
+
   it("rejects truncated binary results and overflowing integers", () => {
     expect(() => decodeResult(new Uint8Array([0]))).toThrow()
     expect(() =>
@@ -119,16 +137,12 @@ describe("result sharing", () => {
   })
 
   it("builds a URL with the share payload in its path", async () => {
-    Object.defineProperty(globalThis, "window", {
-      configurable: true,
-      value: { location: { href: "https://share.test/", origin: "https://share.test" } },
-    })
+    vi.stubGlobal("window", { location: { href: "https://share.test/", origin: "https://share.test" } })
     const url = await buildShareUrl(result)
     expect(new URL(url).pathname).toMatch(/^\/share\/[A-Za-z0-9_-]+$/)
     const shareValue = extractShareValue(url)
     expect(shareValue).not.toBeNull()
     expect(await decodeShare(shareValue!)).toMatchObject({ id: result.id })
-    Reflect.deleteProperty(globalThis, "window")
   })
 
   it("extracts share values from generated URLs, legacy URLs, JSON, and raw tokens", () => {

@@ -31,6 +31,26 @@ export function addMetricEvent(
   }
 }
 
+export function computeMetrics(events: StreamRawEvent[]): RunState["metrics"] {
+  const metrics = createRunMetrics()
+
+  for (const event of events) {
+    const interval = metrics.lastEvent
+      ? Math.max(0, event.timestamp - metrics.lastEvent.timestamp)
+      : null
+    metrics.eventCount++
+    if (interval !== null) {
+      metrics.intervalCount++
+      metrics.intervalSum += interval
+      metrics.intervalSumSquares += interval ** 2
+    }
+    metrics.keyCounts[event.key]++
+    metrics.lastEvent = event
+  }
+
+  return metrics
+}
+
 export function heldCount(held: RunState["held"]): number {
   let count = 0
   for (const key in held) {
@@ -104,9 +124,8 @@ export function releaseKey(run: RunState, event: KeyEvent): RunState {
   }
   const { [key]: _removed, ...restHeld } = run.held
 
-  // Press timestamps are normally released in order. Append and update metrics
-  // in O(1) on that hot path; only rebuild metrics if overlapping holds cause
-  // an older press to be released after a newer one.
+  // Press timestamps are normally released in order. Append in O(1) without
+  // mutating the previous RunState snapshot; rebuild metrics for out-of-order releases.
   const lastEvent = run.events[run.events.length - 1]
   if (!lastEvent || raw.timestamp >= lastEvent.timestamp) {
     return {
@@ -126,8 +145,9 @@ export function releaseKey(run: RunState, event: KeyEvent): RunState {
     else high = middle
   }
 
-  const events = [...run.events.slice(0, low), raw, ...run.events.slice(low)]
-  const metrics = events.reduce(addMetricEvent, createRunMetrics())
+  const events = [...run.events]
+  events.splice(low, 0, raw)
+  const metrics = computeMetrics(events)
 
   return {
     ...run,
@@ -152,7 +172,7 @@ export function finalize(run: RunState): RunState {
     hold: Math.max(0, latestTimestamp - event.timestamp),
   }))
   const events = [...run.events, ...remaining].sort((a, b) => a.timestamp - b.timestamp)
-  const metrics = events.reduce(addMetricEvent, createRunMetrics())
+  const metrics = computeMetrics(events)
 
   return { ...run, running: false, metrics, held: {}, events }
 }

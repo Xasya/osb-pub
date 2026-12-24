@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { createRun, finalize, pressKey, releaseKey } from "@/stream/core/engine"
+import { computeMetrics, createRun, finalize, pressKey, releaseKey } from "@/stream/core/engine"
 import type { RunState } from "@/stream/core/types"
 
 afterEach(() => vi.restoreAllMocks())
@@ -17,6 +17,37 @@ function expectFinalizedMetricsToMatchEvents(run: RunState) {
 }
 
 describe("stream engine", () => {
+  it("computes metrics in one pass for sorted and out-of-order events", () => {
+    const sortedEvents = [
+      { timestamp: 10, key: "k1" as const, hold: 0 },
+      { timestamp: 30, key: "k2" as const, hold: 0 },
+      { timestamp: 80, key: "k1" as const, hold: 0 },
+    ]
+    expect(computeMetrics(sortedEvents)).toEqual({
+      eventCount: 3,
+      intervalCount: 2,
+      intervalSum: 70,
+      intervalSumSquares: 2900,
+      keyCounts: { k1: 2, k2: 1 },
+      lastEvent: sortedEvents[2],
+    })
+
+    const outOfOrderEvents = [
+      { timestamp: 100, key: "k1" as const, hold: 0 },
+      { timestamp: 150, key: "k2" as const, hold: 0 },
+      { timestamp: 120, key: "k1" as const, hold: 0 },
+      { timestamp: 200, key: "k2" as const, hold: 0 },
+    ]
+    expect(computeMetrics(outOfOrderEvents)).toEqual({
+      eventCount: 4,
+      intervalCount: 3,
+      intervalSum: 130,
+      intervalSumSquares: 8900,
+      keyCounts: { k1: 2, k2: 2 },
+      lastEvent: outOfOrderEvents[3],
+    })
+  })
+
   it("starts on first press and ignores duplicate held keys", () => {
     const run = createRun("time", 10)
     const pressed = pressKey(run, { key: "k1", timestamp: 100 })

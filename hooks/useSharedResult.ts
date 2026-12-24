@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useEffect, useEffectEvent, useState } from "react"
 import { toast } from "sonner"
 
 import { useStreamStats, type StreamResult } from "@/stream"
@@ -15,7 +15,7 @@ export function useSharedResult({
 
   const [sharedResult, setSharedResult] = useState<StreamResult | null>(null)
 
-  const applyResolvedResult = useCallback((result: StreamResult) => {
+  const applyResolvedResult = useEffectEvent((result: StreamResult) => {
     const exists = useStreamStats.getState().history.some((r) => r.id === result.id)
     if (!exists) {
       setSharedResult({
@@ -24,7 +24,7 @@ export function useSharedResult({
       })
     }
     onResolved(result)
-  }, [onResolved])
+  })
 
   useEffect(() => {
     const url = new URL(window.location.href)
@@ -51,7 +51,7 @@ export function useSharedResult({
       })
 
     return () => controller.abort()
-  }, [applyResolvedResult])
+  }, [])
 
   useEffect(() => {
     let requestId = 0
@@ -86,7 +86,7 @@ export function useSharedResult({
       requestId++
       window.removeEventListener("paste", handlePaste)
     }
-  }, [applyResolvedResult])
+  }, [])
 
   useEffect(() => {
     if (sharedResult && history.some((r) => r.id === sharedResult.id)) {

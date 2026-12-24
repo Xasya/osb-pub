@@ -23,6 +23,22 @@ describe("stream analysis", () => {
     expect(buildResult(createRun("time", 10))).toBeNull()
   })
 
+  it("builds results with event lists larger than the spread argument limit", () => {
+    vi.spyOn(Date, "now").mockReturnValue(1700000000123)
+    const run = createRun("clicks", 100_001)
+    run.events = Array.from({ length: 100_001 }, (_, index) => ({
+      timestamp: index,
+      key: index % 2 === 0 ? "k1" : "k2",
+      hold: 0,
+    }))
+
+    const result = buildResult(run)
+
+    expect(result?.events).toHaveLength(100_001)
+    expect(result?.events[0].timestamp).toBe(0)
+    expect(result?.events[100_000].timestamp).toBe(100_000)
+  })
+
   it("builds a rounded result from released events", () => {
     vi.spyOn(Date, "now").mockReturnValue(1700000000123)
     vi.spyOn(performance, "now").mockReturnValue(100)
@@ -119,6 +135,25 @@ describe("stream analysis", () => {
       bpm: 12,
       unstableRate: 3,
       keyCounts: { k1: 1, k2: 1 },
+    })
+  })
+
+  it("calculates missing metrics for out-of-order result events in input order", () => {
+    const result = baseResult({
+      bpm: undefined,
+      unstableRate: undefined,
+      events: [
+        { timestamp: 0, key: "k1", hold: 0 },
+        { timestamp: 100, key: "k2", hold: 0 },
+        { timestamp: 50, key: "k1", hold: 0 },
+        { timestamp: 200, key: "k2", hold: 0 },
+      ],
+    })
+
+    expect(calculateResultMetrics(result)).toEqual({
+      bpm: 180,
+      unstableRate: expect.closeTo(Math.sqrt(35000 / 9) * 10),
+      keyCounts: { k1: 2, k2: 2 },
     })
   })
 })

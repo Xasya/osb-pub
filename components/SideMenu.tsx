@@ -4,14 +4,15 @@ import { usePathname } from "next/navigation"
 import Link from "next/link"
 import Image from "next/image"
 import { History, PanelLeftClose, PanelLeftOpen } from "lucide-react"
+import { AnimatePresence, motion } from "motion/react"
 
 import Settings from "@/components/Settings"
 import { Separator } from "@/components/ui/separator"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { ThemeToggle } from "@/components/themeToggle"
 
 import { useSettings } from "@/providers/settings-provider"
-import { AnimatePresence, motion } from "motion/react"
 import { useDevice } from "@/hooks/useDevice"
 
 const menuItems = [
@@ -36,7 +37,7 @@ export function SideMenu() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ opacity: { duration: 0.25 } }}
-      className="w-16 border-l border-white/5"
+      className="w-16 border-l border-foreground/5"
     >
       <div className="flex h-full flex-col items-center gap-2 pt-6 pb-2">
         <Link
@@ -61,7 +62,7 @@ export function SideMenu() {
                 <Button
                   asChild
                   variant={pathname === href ? "activePink" : "outline"}
-                  className="h-10 w-10 cursor-pointer"
+                  className={pathname === href ? "h-10 w-10 cursor-pointer text-foreground" : "h-10 w-10 cursor-pointer"}
                 >
                   <Link href={href}>{icon}</Link>
                 </Button>
@@ -88,6 +89,10 @@ export function SideMenu() {
               <Settings />
             </motion.div>
 
+            {/* <motion.div layout>
+              <ThemeToggle />
+            </motion.div> */}
+
             {pathname !== "/history" && (
               <>
                 <motion.div layout>
@@ -99,7 +104,7 @@ export function SideMenu() {
                     variant="outline"
                     size="icon"
                     onClick={() => updateSettings({ sidebar: { visible: !sidebar } })}
-                    className="h-10 w-10 rounded-md text-zinc-400"
+                    className="h-10 w-10 rounded-md text-foreground/75"
                     aria-label={sidebar ? "Свернуть левую панель" : "Развернуть левую панель"}
                     aria-pressed={sidebar}
                     disabled={width < 1080}

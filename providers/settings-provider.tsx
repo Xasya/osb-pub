@@ -1,6 +1,6 @@
 "use client"
 
-import { createContext, useContext, ReactNode } from "react"
+import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react"
 import { useLocalStorageState } from "@/hooks/useLocalStorageState"
 import type { KeyBindings } from "@/stream"
 
@@ -88,7 +88,7 @@ const SettingsContext = createContext<SettingsContextType | undefined>(undefined
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useLocalStorageState<Settings>("settings", defaultSettings)
 
-  const updateSettings = (updates: SettingsUpdate) => {
+  const updateSettings = useCallback((updates: SettingsUpdate) => {
     setSettings((prev) => ({
       ...prev,
       ...updates,
@@ -123,9 +123,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         ...updates.charts,
       },
     }))
-  }
+  }, [setSettings])
 
-  const resolvedSettings: Settings = {
+  const resolvedSettings = useMemo<Settings>(() => ({
     ...defaultSettings,
     ...settings,
     sidebar: { ...defaultSettings.sidebar, ...settings.sidebar },
@@ -141,12 +141,17 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       },
     },
     charts: { ...defaultSettings.charts, ...settings.charts },
-  }
+  }), [settings])
+
+  const contextValue = useMemo(
+    () => ({ settings: resolvedSettings, updateSettings }),
+    [resolvedSettings, updateSettings],
+  )
 
   return (
-    <SettingsContext.Provider value={{ settings: resolvedSettings, updateSettings }}>
+    <SettingsContext value={contextValue}>
       {children}
-    </SettingsContext.Provider>
+    </SettingsContext>
   )
 }
 

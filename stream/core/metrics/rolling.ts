@@ -21,33 +21,38 @@ export function buildRollingMetricsFromEvents(
     ? Math.max(2, Math.floor(windowSize))
     : ROLLING_WINDOW_SIZE
   const firstTimestamp = ordered[0].timestamp
-  const intervals: number[] = []
+  const intervals = new Float64Array(Math.min(maxIntervals, ordered.length - 1))
   const points: RollingMetricPoint[] = []
   let intervalSum = 0
   let intervalSumSquares = 0
+  let intervalCount = 0
+  let nextIntervalIndex = 0
 
   for (let index = 1; index < ordered.length; index++) {
     const interval = Math.max(0, ordered[index].timestamp - ordered[index - 1].timestamp)
-    intervals.push(interval)
+    if (intervalCount === intervals.length) {
+      const removed = intervals[nextIntervalIndex]
+      intervalSum -= removed
+      intervalSumSquares -= removed ** 2
+    } else {
+      intervalCount++
+    }
+
+    intervals[nextIntervalIndex] = interval
+    nextIntervalIndex = (nextIntervalIndex + 1) % maxIntervals
     intervalSum += interval
     intervalSumSquares += interval ** 2
 
-    if (intervals.length > maxIntervals) {
-      const removed = intervals.shift()!
-      intervalSum -= removed
-      intervalSumSquares -= removed ** 2
-    }
+    if (intervalCount < 2) continue
 
-    if (intervals.length < 2) continue
-
-    const average = intervalSum / intervals.length
-    const variance = Math.max(intervalSumSquares / intervals.length - average ** 2, 0)
+    const average = intervalSum / intervalCount
+    const variance = Math.max(intervalSumSquares / intervalCount - average ** 2, 0)
 
     points.push({
       time: (ordered[index].timestamp - firstTimestamp) / 1000,
       bpm: average > 0 ? 15000 / average : 0,
       unstableRate: Math.sqrt(variance) * 10,
-      intervalCount: intervals.length,
+      intervalCount,
     })
   }
 

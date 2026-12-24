@@ -1,19 +1,9 @@
-import { runMigrations } from "./migrations"
 import { toast } from "sonner"
-import { bindMigrationToasts } from "./migrations"
+import { bindMigrationToasts, runMigrations } from "./migrations"
 
 const DB_NAME = "osu"
 const DB_VERSION = 11
-
-interface StoreConfig {
-  name: string
-  keyPath?: string
-  autoIncrement?: boolean
-}
-
-const stores: StoreConfig[] = [{ name: "streamResults" }]
-
-let db: IDBDatabase | null = null
+let dbPromise: Promise<IDBDatabase> | null = null
 
 function resolveOnTransactionComplete<T>(
   transaction: IDBTransaction,
@@ -28,121 +18,74 @@ function resolveOnTransactionComplete<T>(
     reject(transaction.error ?? new Error("IndexedDB transaction aborted"))
 }
 
-async function initDB(): Promise<IDBDatabase> {
-  if (db) return db
+function initDB(): Promise<IDBDatabase> {
+  if (dbPromise) return dbPromise
 
-  return new Promise((resolve, reject) => {
-    const unbindMigrationToasts = bindMigrationToasts({
-      progress: (version, processed, total) => {
+  const opening = new Promise<IDBDatabase>((resolve, reject) => {
+    const unbind = bindMigrationToasts({
+      progress: (version) => {
         toast.loading(`Migration to v${version}`, {
           id: `migration-${version}`,
-          description: `${processed} / ${total}`,
           duration: Infinity,
         })
       },
       success: (version) => {
-        toast.success(`Successful migration to v${version}`, { id: `migration-${version}` })
+        toast.success(`Successful migration to v${version}`, {
+          id: `migration-${version}`,
+          description: undefined,
+          duration: 5000,
+        })
       },
       error: (version, message) => {
         toast.error(`Error migration to v${version}`, {
           id: `migration-${version}`,
           description: message || undefined,
+          duration: 5000,
         })
       },
     })
-    const request = indexedDB.open(DB_NAME, DB_VERSION)
-
-    request.onerror = () => {
-      unbindMigrationToasts()
-      reject(request.error)
-    }
-    request.onsuccess = () => {
-      db = request.result
-      unbindMigrationToasts()
-      resolve(db)
-    }
-
-    request.onupgradeneeded = (event) => {
-      const database = (event.target as IDBOpenDBRequest).result
-
-      for (const store of stores) {
-        if (!database.objectStoreNames.contains(store.name)) {
-          const objectStore = database.createObjectStore(store.name, {
-            ...(store.keyPath ? { keyPath: store.keyPath } : {}),
-            ...(store.autoIncrement !== undefined
-              ? { autoIncrement: store.autoIncrement }
-              : {}),
-          })
-          if (store.name === "streamResults") objectStore.createIndex("date", "date")
+    try {
+      const request = indexedDB.open(DB_NAME, DB_VERSION)
+      request.onerror = () => {
+        unbind()
+        reject(request.error ?? new Error("IndexedDB open failed"))
+      }
+      request.onblocked = () => {
+        toast.warning("Database upgrade is waiting for another tab to close")
+      }
+      request.onsuccess = () => {
+        const database = request.result
+        const invalidate = () => {
+          if (dbPromise === opening) dbPromise = null
         }
+        database.onversionchange = () => {
+          database.close()
+          invalidate()
+        }
+        database.onclose = invalidate
+        unbind()
+        resolve(database)
       }
-
-      const objectStore = (event.target as IDBOpenDBRequest).transaction?.objectStore("streamResults")
-      if (objectStore && !objectStore.indexNames.contains("date")) {
-        objectStore.createIndex("date", "date")
+      request.onupgradeneeded = (event) => {
+        const database = request.result
+        const transaction = request.transaction
+        if (!transaction) throw new Error("Missing IndexedDB upgrade transaction")
+        const store = database.objectStoreNames.contains("streamResults")
+          ? transaction.objectStore("streamResults")
+          : database.createObjectStore("streamResults")
+        if (!store.indexNames.contains("date")) store.createIndex("date", "date")
+        runMigrations(transaction, event.oldVersion, event.newVersion ?? DB_VERSION)
       }
-
-      const transaction = (event.target as IDBOpenDBRequest).transaction
-      if (!transaction) throw new Error("Missing IndexedDB upgrade transaction")
-      runMigrations(transaction, event.oldVersion, event.newVersion ?? DB_VERSION)
+    } catch (error) {
+      unbind()
+      reject(error)
     }
   })
-}
-
-export async function getItem<T>(storeName: string, key: string): Promise<T | null> {
-  const database = await initDB()
-  return new Promise((resolve, reject) => {
-    const transaction = database.transaction(storeName, "readonly")
-    let value: T | null = null
-    resolveOnTransactionComplete(transaction, resolve, reject, () => value)
-    const store = transaction.objectStore(storeName)
-    const request = store.get(key)
-
-    request.onerror = () => reject(request.error)
-    request.onsuccess = () => { value = request.result ?? null }
+  dbPromise = opening
+  void opening.catch(() => {
+    if (dbPromise === opening) dbPromise = null
   })
-}
-
-export async function set<T>(storeName: string, key: string, value: T): Promise<void> {
-  const database = await initDB()
-  return new Promise((resolve, reject) => {
-    const transaction = database.transaction(storeName, "readwrite")
-    resolveOnTransactionComplete(transaction, resolve, reject, () => undefined)
-    const store = transaction.objectStore(storeName)
-
-    const storeConfig = stores.find((s) => s.name === storeName)
-    const request = storeConfig?.keyPath
-      ? store.put({ ...value, [storeConfig.keyPath]: key })
-      : store.put(value, key)
-
-    request.onerror = () => reject(request.error)
-  })
-}
-
-export async function remove(storeName: string, key: string): Promise<void> {
-  const database = await initDB()
-  return new Promise((resolve, reject) => {
-    const transaction = database.transaction(storeName, "readwrite")
-    resolveOnTransactionComplete(transaction, resolve, reject, () => undefined)
-    const store = transaction.objectStore(storeName)
-    const request = store.delete(key)
-
-    request.onerror = () => reject(request.error)
-  })
-}
-
-export async function getAll<T>(storeName: string): Promise<T[]> {
-  const database = await initDB()
-  return new Promise((resolve, reject) => {
-    const transaction = database.transaction(storeName, "readonly")
-    let values: T[] = []
-    resolveOnTransactionComplete(transaction, resolve, reject, () => values)
-    const store = transaction.objectStore(storeName)
-    const request = store.getAll()
-
-    request.onerror = () => reject(request.error)
-    request.onsuccess = () => { values = request.result ?? [] }
-  })
+  return opening
 }
 
 export async function getAllEntries<T>(
@@ -153,51 +96,61 @@ export async function getAllEntries<T>(
     const transaction = database.transaction(storeName, "readonly")
     const entries: Array<{ key: IDBValidKey; value: T }> = []
     resolveOnTransactionComplete(transaction, resolve, reject, () => entries)
-    const store = transaction.objectStore(storeName)
-    const request = store.openCursor()
-
+    const request = transaction.objectStore(storeName).openCursor()
     request.onerror = () => reject(request.error)
     request.onsuccess = () => {
       const cursor = request.result
       if (!cursor) return
-
       entries.push({ key: cursor.primaryKey, value: cursor.value as T })
       cursor.continue()
     }
   })
 }
 
+export type EntryPageCursor = { date: IDBValidKey; key: IDBValidKey }
+
 export async function getRecentEntryPage<T>(
   storeName: string,
   indexName: string,
   limit: number,
-  before?: IDBValidKey,
+  before?: IDBValidKey | EntryPageCursor,
+  cachedTotal?: number,
 ): Promise<{ entries: Array<{ key: IDBValidKey; value: T }>; hasMore: boolean; total: number }> {
   const database = await initDB()
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, "readonly")
     const entries: Array<{ key: IDBValidKey; value: T }> = []
     let hasMore = false
-    let total = 0
+    let total = cachedTotal ?? 0
     resolveOnTransactionComplete(transaction, resolve, reject, () => ({ entries, hasMore, total }))
     const index = transaction.objectStore(storeName).index(indexName)
-    const range = before === undefined ? undefined : IDBKeyRange.upperBound(before, true)
+    const boundary = before !== undefined && typeof before === "object" &&
+      !Array.isArray(before) && !(before instanceof Date) && !(before instanceof ArrayBuffer) &&
+      !ArrayBuffer.isView(before) ? before as EntryPageCursor : undefined
+    const range = before === undefined ? undefined
+      : boundary ? IDBKeyRange.upperBound(boundary.date)
+      : IDBKeyRange.upperBound(before as IDBValidKey, true)
     const request = index.openCursor(range, "prev")
-    const countRequest = index.count()
-
-    countRequest.onsuccess = () => { total = countRequest.result }
-    countRequest.onerror = () => reject(countRequest.error)
-
+    if (cachedTotal === undefined) {
+      const countRequest = index.count()
+      countRequest.onsuccess = () => { total = countRequest.result }
+      countRequest.onerror = () => reject(countRequest.error)
+    }
     request.onerror = () => reject(request.error)
     request.onsuccess = () => {
       const cursor = request.result
       if (!cursor) return
-
+      if (boundary && indexedDB.cmp(cursor.key, boundary.date) === 0 &&
+          indexedDB.cmp(cursor.primaryKey, boundary.key) >= 0) {
+        if (indexedDB.cmp(cursor.primaryKey, boundary.key) > 0) {
+          cursor.continuePrimaryKey(boundary.date, boundary.key)
+        } else cursor.continue()
+        return
+      }
       if (entries.length === limit) {
         hasMore = true
         return
       }
-
       entries.push({ key: cursor.primaryKey, value: cursor.value as T })
       cursor.continue()
     }
@@ -207,11 +160,9 @@ export async function getRecentEntryPage<T>(
 export async function clearStore(storeName: string): Promise<void> {
   const database = await initDB()
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction(storeName, "readwrite")
+    const transaction = database.transaction(storeName, "readwrite", { durability: "relaxed" })
     resolveOnTransactionComplete(transaction, resolve, reject, () => undefined)
-    const store = transaction.objectStore(storeName)
-    const request = store.clear()
-
+    const request = transaction.objectStore(storeName).clear()
     request.onerror = () => reject(request.error)
   })
 }
@@ -223,11 +174,10 @@ export async function put<T>(
 ): Promise<void> {
   const database = await initDB()
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction(storeName, "readwrite")
+    const transaction = database.transaction(storeName, "readwrite", { durability: "relaxed" })
     resolveOnTransactionComplete(transaction, resolve, reject, () => undefined)
     const store = transaction.objectStore(storeName)
     const request = key === undefined ? store.put(value) : store.put(value, key)
-
     request.onerror = () => reject(request.error)
   })
 }
@@ -238,18 +188,16 @@ export async function replaceStore<T>(
 ): Promise<void> {
   const database = await initDB()
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction(storeName, "readwrite")
-    resolveOnTransactionComplete(transaction, resolve, reject, () => undefined)
+    const transaction = database.transaction(storeName, "readwrite", { durability: "relaxed" })
+    let failure: unknown
+    resolveOnTransactionComplete(transaction, resolve, (error) => reject(failure ?? error), () => undefined)
     const store = transaction.objectStore(storeName)
-
     try {
       store.clear()
-      for (const entry of entries) {
-        store.put(entry.value, entry.key)
-      }
+      for (const entry of entries) store.put(entry.value, entry.key)
     } catch (error) {
-      transaction.abort()
-      reject(error)
+      failure = error
+      try { transaction.abort() } catch { reject(error) }
     }
   })
 }
@@ -257,11 +205,9 @@ export async function replaceStore<T>(
 export async function deleteItem(storeName: string, key: IDBValidKey): Promise<void> {
   const database = await initDB()
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction(storeName, "readwrite")
+    const transaction = database.transaction(storeName, "readwrite", { durability: "relaxed" })
     resolveOnTransactionComplete(transaction, resolve, reject, () => undefined)
-    const store = transaction.objectStore(storeName)
-    const request = store.delete(key)
-
+    const request = transaction.objectStore(storeName).delete(key)
     request.onerror = () => reject(request.error)
   })
 }

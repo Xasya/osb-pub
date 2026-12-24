@@ -98,16 +98,16 @@ export const DifferenceChart = memo(function ScatterChart({ points }: { points: 
                 </span>
               </div>
 
-              <div className="h-px bg-accent-foreground/10" />
+              <div className="h-px bg-foreground/10" />
 
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-[0.15em] text-foreground/60">
                   Difference
                 </span>
 
-                <span className="text-sm font-bold tabular-nums text-sky-300">
+                <span className="text-sm font-bold tabular-nums text-sky-text">
                   {Math.abs(point.current.timestamp - point.previous.timestamp).toFixed(0)}
-                  <span className="ml-1 text-[10px] font-medium text-sky-300/60">ms</span>
+                  <span className="ml-1 text-[10px] font-medium text-sky-text/60">ms</span>
                 </span>
               </div>
             </div>
@@ -140,7 +140,7 @@ export const DifferenceChart = memo(function ScatterChart({ points }: { points: 
         {
           stroke: "#71717a",
           grid: {
-            stroke: "rgba(255,255,255,.08)",
+            stroke: "rgba(150,150,150,0.25)",
             dash: [4, 4],
           },
           values: (_: unknown, splits: number[]) =>
@@ -165,7 +165,7 @@ export const DifferenceChart = memo(function ScatterChart({ points }: { points: 
 
   return (
     <ChartContainer title="Difference b/w Two Consecutive Clicks">
-      <div ref={hostRef} className="w-full flex-1 min-w-0 overflow-hidden">
+      <div ref={hostRef} className="w-full flex-1 overflow-hidden">
         {width > 0 && data ? (
           <UplotReact data={data} options={options} />
         ) : (

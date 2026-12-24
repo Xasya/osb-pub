@@ -559,7 +559,7 @@ export default function OsuCursor({ showDebug = false }: OsuCursorProps) {
               {isMouseDown.toString()}
             </span>
 
-            <div className="col-span-2 h-px bg-white/10 my-1" />
+            <div className="col-span-2 h-px bg-foreground/10 my-1" />
 
             <span className="text-gray-500 text-right">rotation</span>
             <span className="font-bold">{rotation.toFixed(2)}deg</span>
@@ -570,7 +570,7 @@ export default function OsuCursor({ showDebug = false }: OsuCursorProps) {
             <span className="text-gray-500 text-right">timeMultiplier</span>
             <span className="font-bold">{(0.4 * (0.5 + Math.abs(rotation) / 960)).toFixed(1)}</span>
 
-            <div className="col-span-2 h-px bg-white/10 my-1" />
+            <div className="col-span-2 h-px bg-foreground/10 my-1" />
 
             <span className="text-gray-500 text-right">dragRotationState</span>
             <span className="font-bold">{dragRotationState}</span>

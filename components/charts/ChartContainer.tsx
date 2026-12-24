@@ -10,10 +10,10 @@ export function ChartContainer({
   headerAction?: ReactNode
 }) {
   return (
-    <section className="flex min-h-80 min-w-0 flex-col rounded-2xl border border-white/10 bg-white/5 p-4">
+    <section className="flex min-h-80 flex-col rounded-2xl border border-foreground/10 bg-foreground/5 p-4">
       {(title || headerAction) && (
-        <div className="flex min-w-0 items-center justify-between">
-          {title && <p className="min-w-0 text-sm font-semibold text-accent-foreground/75 ml-1">{title}</p>}
+        <div className="flex items-center justify-between">
+          {title && <p className="text-sm font-semibold text-foreground/70 ml-1">{title}</p>}
           {headerAction}
         </div>
       )}
@@ -24,7 +24,7 @@ export function ChartContainer({
 
 export function ChartContainerEmpty() {
   return (
-    <div className="flex h-full min-h-55 items-center justify-center text-accent-foreground/50" >
+    <div className="flex h-full min-h-55 items-center justify-center text-foreground/50" >
       No data
     </div >
   )

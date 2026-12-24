@@ -53,12 +53,12 @@ export const RawDataDialog = memo(function RawDataDialog({ result }: { result: S
         </DialogTrigger>
 
         <DialogContent
-          className="min-w-[50dvw] h-[80vh] flex flex-col bg-accent/10 border border-accent/20"
+          className="min-w-[50dvw] h-[80vh] flex flex-col border border-accent/20 bg-background/60"
           style={{ backdropFilter: "blur(18px)" }}
           showCloseButton={false}
         >
           <DialogHeader className="flex flex-row items-center justify-between space-y-0 px-2">
-            <DialogTitle className="text-zinc-50">Json</DialogTitle>
+            <DialogTitle className="text-foreground">Json</DialogTitle>
             <Button
               variant="outline"
               size="sm"
@@ -72,10 +72,10 @@ export const RawDataDialog = memo(function RawDataDialog({ result }: { result: S
               Copy
             </Button>
           </DialogHeader>
-          <div className="flex-1 rounded-md bg-black/40 p-4 border border-white/10 text-left scrollbar-thin">
+          <div className="flex-1 rounded-md bg-foreground/3 p-4 border border-foreground/10 text-left scrollbar-thin">
             <textarea
               aria-label="Raw JSON data"
-              className="h-full w-full resize-none border-0 bg-transparent p-0 text-[16px] text-zinc-300 font-mono outline-none"
+              className="h-full w-full resize-none border-0 bg-transparent p-0 text-[16px] text-foreground/70 font-mono outline-none cursor-default"
               readOnly
               spellCheck={false}
               value={rawData ?? "Preparing raw data..."}

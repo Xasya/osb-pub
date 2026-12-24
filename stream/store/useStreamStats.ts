@@ -11,11 +11,11 @@ import {
   removeHistoryItem,
   writeHistoryItem,
 } from "../storage/history"
-import { clearStore } from "@/stream/storage/indexedDB"
+import { clearStore, type EntryPageCursor } from "@/stream/storage/indexedDB"
 import { useKeyBindings } from "../../hooks/useKeyBindings"
 
 const LIVE_UPDATE_MS = 75
-const CHART_UPDATE_MS = 25
+
 
 const emptyLive: StreamSnapshot = {
   running: false,
@@ -29,7 +29,9 @@ const emptyLive: StreamSnapshot = {
 
 let liveTimer: number | null = null
 let autoStopTimer: number | null = null
-let chartTimer: number | null = null
+let currentRun: RunState | null = null
+let eventsVersion = 0
+let publishedVersion = 0
 
 function createSnapshot(run: RunState | null): StreamSnapshot {
   if (!run) return emptyLive
@@ -51,12 +53,22 @@ function createSnapshot(run: RunState | null): StreamSnapshot {
   }
 }
 
+function sameSnapshot(left: StreamSnapshot, right: StreamSnapshot): boolean {
+  return (
+    left.running === right.running &&
+    left.mode === right.mode &&
+    left.limit === right.limit &&
+    left.elapsed === right.elapsed &&
+    left.tapCount === right.tapCount &&
+    left.bpm === right.bpm &&
+    left.unstableRate === right.unstableRate
+  )
+}
+
 function stopTimers() {
   if (liveTimer !== null) clearInterval(liveTimer)
-  if (chartTimer !== null) clearInterval(chartTimer)
   if (autoStopTimer !== null) clearTimeout(autoStopTimer)
   liveTimer = null
-  chartTimer = null
   autoStopTimer = null
 }
 
@@ -67,11 +79,11 @@ type State = {
   history: StreamResult[]
   historyLoaded: boolean
   historyHasMore: boolean
-  historyCursor: number | undefined
+  historyCursor: EntryPageCursor | undefined
   historyLoadingMore: boolean
   historyTotal: number | null
   start: (mode: "time" | "clicks", limit: number) => void
-  stop: () => void
+  stop: () => Promise<void>
   recordKeyPress: (event: KeyEvent) => void
   recordKeyRelease: (event: KeyEvent) => void
   loadHistory: () => Promise<void>
@@ -108,7 +120,7 @@ export const useStreamStats = create<State>((set, get) => ({
     if (!state.historyHasMore || state.historyLoadingMore || state.historyCursor === undefined) return
     set({ historyLoadingMore: true })
     try {
-      const page = await readHistoryOnScroll(500, state.historyCursor)
+      const page = await readHistoryOnScroll(500, state.historyCursor, state.historyTotal ?? undefined)
       set((current) => ({
         history: [...current.history, ...page.history],
         historyHasMore: page.hasMore,
@@ -124,48 +136,65 @@ export const useStreamStats = create<State>((set, get) => ({
   start: (mode, limit) => {
     stopTimers()
     const run = createRun(mode, limit)
+    currentRun = run
+    eventsVersion = 0
+    publishedVersion = 0
     set({ run, chartEvents: [], live: createSnapshot(run) })
     liveTimer = window.setInterval(() => {
-      const current = get().run
-      if (current) set({ live: createSnapshot(current) })
+      const current = currentRun
+      if (!current) return
+      const live = createSnapshot(current)
+      const chartChanged = publishedVersion !== eventsVersion
+      if (chartChanged) publishedVersion = eventsVersion
+      if (chartChanged || !sameSnapshot(get().live, live)) {
+        set({
+          ...(chartChanged ? { chartEvents: current.events.slice() } : {}),
+          ...(!sameSnapshot(get().live, live) ? { live } : {}),
+        })
+      }
     }, LIVE_UPDATE_MS)
-    chartTimer = window.setInterval(() => {
-      const current = get().run
-      if (current) set({ chartEvents: current.events })
-    }, CHART_UPDATE_MS)
   },
 
   stop: async () => {
-    const run = get().run
+    const run = currentRun
     if (!run) return
+    currentRun = null
     stopTimers()
     const completed = finalize(run)
     const result = buildResult(completed, { ...useKeyBindings.getState().bindings })
     set({ run: null, chartEvents: completed.events, live: createSnapshot(completed) })
 
     if (result) {
-      await writeHistoryItem(result)
-      set((state) => ({ history: [result, ...state.history] }))
+      try {
+        await writeHistoryItem(result)
+        set((state) => ({
+          history: [result, ...state.history],
+          historyTotal: state.historyTotal === null ? null : state.historyTotal + 1,
+        }))
+      } catch (error) {
+        console.error("Failed to save stream result", error)
+      }
     }
   },
 
   recordKeyPress: (event) => {
-    const run = get().run
+    const run = currentRun
     if (!run?.running) return
     const wasStarted = run.started
     const updated = pressKey(run, event)
-    set({ run: updated, live: createSnapshot(updated) })
+    if (updated === run) return
+    Object.assign(run, updated)
 
     if (!wasStarted && updated.started && updated.mode === "time") {
       autoStopTimer = window.setTimeout(() => {
-        const current = get().run
+        const current = currentRun
         if (!current) return
 
         const expired = { ...current, acceptingInput: false }
         if (heldCount(expired.held) === 0) {
           void get().stop()
         } else {
-          set({ run: expired, live: createSnapshot(expired) })
+          Object.assign(current, expired)
         }
       }, updated.limit * 1000)
     }
@@ -173,10 +202,12 @@ export const useStreamStats = create<State>((set, get) => ({
   },
 
   recordKeyRelease: (event) => {
-    const run = get().run
+    const run = currentRun
     if (!run) return
     const updated = releaseKey(run, event)
-    set({ run: updated, live: createSnapshot(updated) })
+    if (updated === run) return
+    Object.assign(run, updated)
+    eventsVersion++
     if (!updated.acceptingInput && heldCount(updated.held) === 0) {
       void get().stop()
     }

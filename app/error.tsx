@@ -17,8 +17,8 @@ export default function Error({
     <div className="flex min-h-screen flex-1 flex-col items-center justify-center gap-6 px-6 font-torus-bold">
       <div className="text-center">
         <p className="mb-4 text-8xl font-medium text-[rgb(255,120,200)]">500</p>
-        <h1 className="mb-2 text-3xl font-medium text-white">Something went wrong</h1>
-        <p className="text-sm text-zinc-400">
+        <h1 className="mb-2 text-3xl font-medium text-foreground">Something went wrong</h1>
+        <p className="text-sm text-foreground/50">
           An unexpected error occurred. You can try again.
         </p>
       </div>

@@ -69,7 +69,7 @@ export const DistributionChart = memo(function DistributionChart({
                   {bin.label}
                 </span>
 
-                <div className="h-3.5 w-full overflow-hidden rounded-full bg-white/5">
+                <div className="h-3.5 w-full overflow-hidden rounded-full bg-foreground/5">
                   <div
                     className="h-full rounded-full bg-[#38bdf8]"
                     style={{

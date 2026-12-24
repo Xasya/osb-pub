@@ -1,5 +1,4 @@
 import type { RunMetrics, StreamRawEvent } from "../types"
-import { addMetricEvent, createRunMetrics } from "../engine"
 import { getOrderedEvents } from "./ordered"
 
 export function calculateUnstableRateFromMetrics(metrics: RunMetrics): number {
@@ -21,16 +20,28 @@ export function buildUnstableRatePointsFromEvents(events: StreamRawEvent[]): Uns
 
   const firstTimestamp = ordered[0].timestamp
   const points: UnstableRatePoint[] = []
-  let metrics = createRunMetrics()
+  let intervalCount = 0
+  let intervalSum = 0
+  let intervalSumSquares = 0
 
-  for (const event of ordered) {
-    metrics = addMetricEvent(metrics, event)
-    if (metrics.intervalCount < 2) continue
+  for (let index = 0; index < ordered.length; index++) {
+    const event = ordered[index]
+    if (index > 0) {
+      const interval = Math.max(0, event.timestamp - ordered[index - 1].timestamp)
+      intervalCount++
+      intervalSum += interval
+      intervalSumSquares += interval ** 2
+    }
+
+    if (intervalCount < 2) continue
+
+    const average = intervalSum / intervalCount
+    const variance = intervalSumSquares / intervalCount - average ** 2
 
     points.push({
       time: (event.timestamp - firstTimestamp) / 1000,
-      unstableRate: calculateUnstableRateFromMetrics(metrics),
-      intervalCount: metrics.intervalCount,
+      unstableRate: Math.sqrt(Math.max(variance, 0)) * 10,
+      intervalCount,
     })
   }
 

@@ -269,7 +269,7 @@ export default function Metronome({ onBeatChange, onPlayingChange }: MetronomePr
         side="bottom"
         align="end"
         sideOffset={8}
-        className="w-[min(92vw,24rem)] max-w-[24rem] border-zinc-900 bg-[#0c0c0e]/95 backdrop-blur-lg p-6 shadow-2xl overflow-hidden rounded-2xl duration-0"
+        className="w-[min(92vw,24rem)] max-w-[24rem] border-foreground/5 bg-popover/95 backdrop-blur-lg p-6 shadow-2xl overflow-hidden rounded-2xl duration-0"
         asChild
       >
         <motion.div
@@ -283,7 +283,7 @@ export default function Metronome({ onBeatChange, onPlayingChange }: MetronomePr
           dragSnapToOrigin={true}
           dragTransition={{ bounceStiffness: 1200, bounceDamping: 15 }}
 
-          className="flex flex-col gap-6 bg-transparent text-zinc-200"
+          className="flex flex-col gap-6 bg-transparent text-foreground/80"
         >
           <div className="flex items-center justify-end gap-4">
             <div className="flex items-center gap-2">
@@ -291,10 +291,10 @@ export default function Metronome({ onBeatChange, onPlayingChange }: MetronomePr
                 type="button"
                 onClick={handleTap}
                 className={cn(
-                  "h-9 px-4 flex items-center justify-center gap-1.5 rounded-full border text-sm font-medium transition-all bg-zinc-900/50 dashboard-btn",
+                  "h-9 px-4 flex items-center justify-center gap-1.5 rounded-full border text-sm font-medium transition-all bg-foreground/5 dashboard-btn",
                   tapFlash
-                    ? "border-pink-500/50 bg-pink-500/10 text-pink-400"
-                    : "border-zinc-800/80 text-zinc-300 hover:border-zinc-700",
+                    ? "border-pink-500/50 bg-pink-500/10 text-accent"
+                    : "border-foreground/10 text-foreground/70 hover:border-foreground/20",
                 )}
               >
                 Click
@@ -305,8 +305,8 @@ export default function Metronome({ onBeatChange, onPlayingChange }: MetronomePr
                 type="button"
                 onClick={toggle}
                 className={cn(
-                  "h-9 w-9 flex items-center justify-center rounded-full transition-all bg-zinc-900/80 text-zinc-300 border border-zinc-800/80 hover:border-zinc-700",
-                  isPlaying && "border-pink-500/40 bg-pink-500/10 text-pink-400",
+                  "h-9 w-9 flex items-center justify-center rounded-full transition-all bg-foreground/5 text-foreground/70 border border-foreground/10 hover:border-foreground/20",
+                  isPlaying && "border-pink-500/40 bg-pink-500/10 text-accent",
                 )}
               >
                 {isPlaying ? <Pause size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />}
@@ -318,7 +318,7 @@ export default function Metronome({ onBeatChange, onPlayingChange }: MetronomePr
             <div className="flex flex-col items-center gap-2">
               <Button
                 type="button"
-                className="h-8 w-14 rounded-xl border border-zinc-800 bg-zinc-900/60 text-xs font-mono text-zinc-400 transition hover:border-zinc-700 hover:text-white"
+                className="h-8 w-14 rounded-xl border border-foreground/10 bg-foreground/5 text-xs font-mono text-foreground/50 transition hover:border-foreground/20 hover:text-foreground"
                 onClick={() => setBpm((v: number) => Math.max(20, v - 10))}
                 disabled={bpm <= 20}
               >
@@ -326,7 +326,7 @@ export default function Metronome({ onBeatChange, onPlayingChange }: MetronomePr
               </Button>
               <Button
                 type="button"
-                className="flex h-14 w-14 items-center justify-center rounded-2xl bg-zinc-900 text-2xl font-semibold text-zinc-100 shadow-lg transition hover:scale-105 hover:bg-zinc-800 active:scale-95"
+                className="flex h-14 w-14 items-center justify-center rounded-2xl bg-foreground/5 text-2xl font-semibold text-foreground/90 shadow-lg transition hover:scale-105 hover:bg-foreground/10 active:scale-95"
                 onClick={() => setBpm((v: number) => Math.max(20, v - 1))}
                 disabled={bpm <= 20}
               >
@@ -334,7 +334,7 @@ export default function Metronome({ onBeatChange, onPlayingChange }: MetronomePr
               </Button>
             </div>
 
-            <div className="w-full min-w-0 overflow-hidden rounded-3xl px-2 py-6">
+            <div className="w-full overflow-hidden rounded-3xl px-2 py-6">
               <div className="flex flex-col items-center overflow-hidden">
                 {isEditingBpm ? (
                   <input
@@ -347,18 +347,18 @@ export default function Metronome({ onBeatChange, onPlayingChange }: MetronomePr
                       if (e.key === "Enter") commitBpmDraft()
                       if (e.key === "Escape") setIsEditingBpm(false)
                     }}
-                    className="w-full max-w-55 overflow-hidden border-b-2 border-pink-500 bg-transparent text-center text-5xl font-bold tabular-nums text-white outline-none sm:text-6xl md:text-7xl"
+                    className="w-full max-w-55 overflow-hidden border-b-2 border-pink-500 bg-transparent text-center text-5xl font-bold tabular-nums text-foreground outline-none sm:text-6xl md:text-7xl"
                   />
                 ) : (
                   <span
                     onClick={handleBpmTap}
-                    className="w-full max-w-55 cursor-pointer select-none overflow-hidden text-center text-5xl font-bold tracking-tight tabular-nums text-white transition hover:scale-105 sm:text-6xl md:text-7xl"
+                    className="w-full max-w-55 cursor-pointer select-none overflow-hidden text-center text-5xl font-bold tracking-tight tabular-nums text-foreground transition hover:scale-105 sm:text-6xl md:text-7xl"
                   >
                     {bpm}
                   </span>
                 )}
 
-                <span className="mt-3 rounded-full bg-pink-500/10 px-4 py-1 text-[11px] font-medium uppercase tracking-[0.3em] text-pink-300">
+                <span className="mt-3 rounded-full bg-pink-500/10 px-4 py-1 text-[11px] font-medium uppercase tracking-[0.3em] text-accent">
                   BPM
                 </span>
               </div>
@@ -367,7 +367,7 @@ export default function Metronome({ onBeatChange, onPlayingChange }: MetronomePr
             <div className="flex flex-col items-center gap-2">
               <Button
                 type="button"
-                className="h-8 w-14 rounded-xl border border-zinc-800 bg-zinc-900/60 text-xs font-mono text-zinc-400 transition hover:border-zinc-700 hover:text-white"
+                className="h-8 w-14 rounded-xl border border-foreground/10 bg-foreground/5 text-xs font-mono text-foreground/50 transition hover:border-foreground/20 hover:text-foreground"
                 onClick={() => setBpm((v: number) => Math.min(480, v + 10))}
                 disabled={bpm >= 480}
               >
@@ -376,7 +376,7 @@ export default function Metronome({ onBeatChange, onPlayingChange }: MetronomePr
 
               <Button
                 type="button"
-                className="flex h-14 w-14 items-center justify-center rounded-2xl bg-zinc-900 text-2xl font-semibold text-zinc-100 shadow-lg transition hover:scale-105 hover:bg-zinc-800 active:scale-95"
+                className="flex h-14 w-14 items-center justify-center rounded-2xl bg-foreground/5 text-2xl font-semibold text-foreground/90 shadow-lg transition hover:scale-105 hover:bg-foreground/10 active:scale-95"
                 onClick={() => setBpm((v: number) => Math.min(480, v + 1))}
                 disabled={bpm >= 480}
               >
@@ -389,7 +389,7 @@ export default function Metronome({ onBeatChange, onPlayingChange }: MetronomePr
             <Button
               type="button"
               onClick={() => setBeatsPerMeasure((v: number) => Math.max(1, v - 1))}
-              className="h-9 w-9 rounded-lg border border-zinc-800/80 text-zinc-400 hover:text-zinc-200 bg-zinc-900/20 flex items-center justify-center text-lg transition-colors"
+              className="h-9 w-9 rounded-lg border border-foreground/10 text-foreground/50 hover:text-foreground/80 bg-foreground/5 flex items-center justify-center text-lg transition-colors"
             >
               -
             </Button>
@@ -415,8 +415,8 @@ export default function Metronome({ onBeatChange, onPlayingChange }: MetronomePr
                       isActiveBeat
                         ? "bg-pink-400 shadow-[0_0_8px_rgba(244,114,182,0.6)]"
                         : isAccentSlot
-                          ? "bg-zinc-500"
-                          : "bg-zinc-800/80",
+                          ? "bg-foreground/40"
+                          : "bg-foreground/10",
                     )}
                   />
                 )
@@ -426,7 +426,7 @@ export default function Metronome({ onBeatChange, onPlayingChange }: MetronomePr
             <button
               type="button"
               onClick={() => setBeatsPerMeasure((v: number) => Math.min(16, v + 1))}
-              className="h-9 w-9 rounded-lg border border-zinc-800/80 text-zinc-400 hover:text-zinc-200 bg-zinc-900/20 flex items-center justify-center text-lg transition-colors"
+              className="h-9 w-9 rounded-lg border border-foreground/10 text-foreground/50 hover:text-foreground/80 bg-foreground/5 flex items-center justify-center text-lg transition-colors"
             >
               +
             </button>
@@ -434,7 +434,7 @@ export default function Metronome({ onBeatChange, onPlayingChange }: MetronomePr
 
           <div className="flex flex-col gap-2.5">
             <div className="flex flex-col space-y-2.5">
-              <label className="text-xs font-medium text-zinc-400">Subdivision</label>
+              <label className="text-xs font-medium text-foreground/50">Subdivision</label>
               <div className="grid grid-cols-4 gap-2">
                 {SUBDIVISIONS.map((s) => (
                   <button
@@ -442,10 +442,10 @@ export default function Metronome({ onBeatChange, onPlayingChange }: MetronomePr
                     type="button"
                     onClick={() => setSubdivision(s)}
                     className={cn(
-                      "flex flex-col py-6 h-10 rounded-xl text-sm font-semibold transition-all border items-center justify-center bg-zinc-900/20",
+                      "flex flex-col py-6 h-10 rounded-xl text-sm font-semibold transition-all border items-center justify-center bg-foreground/5",
                       subdivision === s
-                        ? "text-pink-400 border-pink-500/50 bg-pink-500/2"
-                        : "text-zinc-400 border-zinc-900 hover:border-zinc-800 hover:text-zinc-200",
+                        ? "text-accent border-pink-500/50 bg-pink-500/2"
+                        : "text-foreground/50 border-foreground/5 hover:border-foreground/10 hover:text-foreground/80",
                     )}
                   >
                     {s}
@@ -459,8 +459,8 @@ export default function Metronome({ onBeatChange, onPlayingChange }: MetronomePr
 
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-medium text-zinc-400">Volume</label>
-                <span className="text-xs font-mono text-zinc-500">{Math.round(volume * 100)}%</span>
+                <label className="text-xs font-medium text-foreground/50">Volume</label>
+                <span className="text-xs font-mono text-foreground/40">{Math.round(volume * 100)}%</span>
               </div>
               <input
                 type="range"
@@ -471,15 +471,15 @@ export default function Metronome({ onBeatChange, onPlayingChange }: MetronomePr
                 onChange={(e) => setVolume(parseFloat(e.target.value))}
                 className={cn(
                   "h-2 w-full cursor-pointer appearance-none rounded-full",
-                  "bg-zinc-800/60 transition-all duration-200",
+                  "bg-foreground/10 transition-all duration-200",
                 )}
                 style={{
                   background: `linear-gradient(
                     to right,
                     var(--accent) 0%,
                     var(--accent) ${volume * 100}%,
-                    rgba(255,255,255,0.1) ${volume * 100}%,
-                    rgba(255,255,255,0.1) 100%
+                    color-mix(in oklab, var(--foreground) 10%, transparent) ${volume * 100}%,
+                    color-mix(in oklab, var(--foreground) 10%, transparent) 100%
                   )`,
                 }}
               />

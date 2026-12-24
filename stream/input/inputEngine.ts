@@ -1,5 +1,5 @@
 import { create } from "zustand"
-import { useKeyBindings } from "../../hooks/useKeyBindings"
+import { useKeyBindings } from "@/hooks/useKeyBindings"
 import { useStreamStats, type KeyEvent } from "@/stream"
 
 interface InputState {

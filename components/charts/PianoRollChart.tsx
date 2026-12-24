@@ -320,15 +320,15 @@ export const PianoRollChart = memo(function PianoRollChart({
                   </span>
                 </div>
 
-                <div className="h-px bg-accent-foreground/10" />
+                <div className="h-px bg-foreground/10" />
 
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-[0.15em] text-foreground/60">
                     Difference
                   </span>
-                  <span className="text-sm font-bold tabular-nums text-sky-300">
+                  <span className="text-sm font-bold tabular-nums text-sky-text">
                     {Math.abs(current.timestamp - previous.timestamp).toFixed(0)}
-                    <span className="ml-1 text-[10px] font-medium text-sky-300/60">ms</span>
+                    <span className="ml-1 text-[10px] font-medium text-sky-text/60">ms</span>
                   </span>
                 </div>
               </div>
@@ -413,7 +413,7 @@ export const PianoRollChart = memo(function PianoRollChart({
   return (
     <div
       ref={containerRef}
-      className="w-full rounded-xl border border-white/10 bg-white/5 px-4 overflow-hidden"
+      className="w-full rounded-xl border border-foreground/10 bg-foreground/5 px-4 overflow-hidden"
       onDoubleClick={() => {
         const m = modelRef.current
         if (m) uRef.current?.setScale("x", { min: m.fullRange[0], max: m.fullRange[1] })

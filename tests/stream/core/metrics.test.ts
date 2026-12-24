@@ -85,6 +85,19 @@ describe("metrics", () => {
     ])
   })
 
+  it("keeps a finite rolling window as intervals continue to arrive", () => {
+    const rolling = buildRollingMetricsFromEvents(
+      [event(0), event(100), event(200), event(350), event(400)],
+      2,
+    )
+
+    expect(rolling).toEqual([
+      { time: 0.2, bpm: 150, unstableRate: 0, intervalCount: 2 },
+      { time: 0.35, bpm: 120, unstableRate: 250, intervalCount: 2 },
+      { time: 0.4, bpm: 150, unstableRate: 500, intervalCount: 2 },
+    ])
+  })
+
   it("builds cumulative unstable-rate points as intervals accumulate", () => {
     const events = [event(0), event(100), event(200), event(350)]
 
@@ -93,5 +106,16 @@ describe("metrics", () => {
     expect(points[0]).toEqual({ time: 0.2, unstableRate: 0, intervalCount: 2 })
     expect(points[1]).toMatchObject({ time: 0.35, intervalCount: 3 })
     expect(points[1].unstableRate).toBeCloseTo(235.7, 1)
+  })
+
+  it("orders out-of-order events before building cumulative and rolling metrics", () => {
+    const events = [event(0), event(200), event(100), event(350)]
+
+    expect(buildUnstableRatePointsFromEvents(events)).toEqual(
+      buildUnstableRatePointsFromEvents([event(0), event(100), event(200), event(350)]),
+    )
+    expect(buildRollingMetricsFromEvents(events, 2)).toEqual(
+      buildRollingMetricsFromEvents([event(0), event(100), event(200), event(350)], 2),
+    )
   })
 })

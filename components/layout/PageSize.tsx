@@ -1,7 +1,7 @@
 "use client"
 
 import { useDevice } from "@/hooks/useDevice"
-import { Button } from "../ui/button"
+import { Button } from "@/components/ui/button"
 
 export function MinimalPageSize({
   children,
@@ -19,18 +19,18 @@ export function MinimalPageSize({
   return (
     <>
       {!isMin ? (
-        <main className="flex min-h-screen w-dvw items-center justify-center text-white p-6">
+        <main className="flex min-h-screen w-dvw items-center justify-center text-foreground p-6">
           <div className="text-center">
             <h1 className="text-2xl font-semibold mb-6">Window is too narrow</h1>
 
-            <div className="text-zinc-400 text-sm">
-              Current width: <span className="text-white font-mono">{currentWidth}</span> /{" "}
+            <div className="text-foreground/50 text-sm">
+              Current width: <span className="text-foreground font-mono">{currentWidth}</span> /{" "}
               {MIN_WIDTH}
             </div>
 
-            <div className="mt-4 h-2 w-64 bg-white/10 rounded-full overflow-hidden mx-auto">
+            <div className="mt-4 h-2 w-64 bg-foreground/10 rounded-full overflow-hidden mx-auto">
               <div
-                className="h-full bg-white/60 transition-all duration-25"
+                className="h-full bg-foreground/60 transition-all duration-25"
                 style={{
                   width: `${Math.max(((currentWidth - PROGRESS_START) / (MIN_WIDTH - PROGRESS_START)) * 100, 0)}%`,
                 }}

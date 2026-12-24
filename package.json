@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev:w": "cd worker && bun run dev",
+    "deploy:w": "cd worker && bun run deploy",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
@@ -42,6 +43,7 @@
     "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "fake-indexeddb": "^6.2.9"
   }
 }

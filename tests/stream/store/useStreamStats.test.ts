@@ -16,8 +16,12 @@ const writeHistoryItemMock = writeHistoryItem as ReturnType<typeof vi.fn>
 const removeHistoryItemMock = removeHistoryItem as ReturnType<typeof vi.fn>
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
 let autoStopCallback: (() => void) | undefined
+const intervalCallbacks: Array<() => void> = []
 const windowStub = {
-  setInterval: vi.fn(() => 1),
+  setInterval: vi.fn((callback: () => void) => {
+    intervalCallbacks.push(callback)
+    return intervalCallbacks.length
+  }),
   clearInterval: vi.fn(),
   setTimeout: vi.fn((callback: () => void) => {
     autoStopCallback = callback
@@ -31,6 +35,8 @@ beforeEach(() => {
     configurable: true,
     value: windowStub,
   })
+  intervalCallbacks.length = 0
+  windowStub.setInterval.mockClear()
   useStreamStats.setState({
     run: null,
     chartEvents: [],
@@ -90,6 +96,95 @@ describe("stream stats lifecycle", () => {
     await useStreamStats.getState().removeHistory("shared-result")
 
     expect(useStreamStats.getState().historyTotal).toBe(12)
+  })
+
+  it("does not update the store for duplicate key presses or releases", () => {
+    const stats = useStreamStats.getState()
+    stats.start("time", 10)
+    stats.recordKeyPress({ key: "k1", timestamp: 100 })
+
+    let updates = 0
+    const unsubscribe = useStreamStats.subscribe(() => {
+      updates++
+    })
+
+    const pressedRun = useStreamStats.getState().run
+    useStreamStats.getState().recordKeyPress({ key: "k1", timestamp: 110 })
+    expect(useStreamStats.getState().run).toBe(pressedRun)
+    expect(updates).toBe(0)
+
+    useStreamStats.getState().recordKeyRelease({ key: "k1", timestamp: 120 })
+    const releasedRun = useStreamStats.getState().run
+    updates = 0
+    useStreamStats.getState().recordKeyRelease({ key: "k1", timestamp: 130 })
+    expect(useStreamStats.getState().run).toBe(releasedRun)
+    expect(updates).toBe(0)
+    unsubscribe()
+  })
+
+  it("does not publish timer updates when the live snapshot and chart events are unchanged", () => {
+    vi.spyOn(performance, "now").mockReturnValue(1000)
+    useStreamStats.getState().start("time", 10)
+
+    let updates = 0
+    const unsubscribe = useStreamStats.subscribe(() => {
+      updates++
+    })
+
+    expect(intervalCallbacks).toHaveLength(1)
+    intervalCallbacks.forEach((callback) => callback())
+    expect(useStreamStats.getState().chartEvents).toEqual(useStreamStats.getState().run?.events)
+
+    updates = 0
+    intervalCallbacks.forEach((callback) => callback())
+    expect(updates).toBe(0)
+    unsubscribe()
+  })
+
+  it("publishes key changes only on the shared tick", () => {
+    vi.spyOn(performance, "now").mockReturnValue(1000)
+    const stats = useStreamStats.getState()
+    stats.start("time", 10)
+    const listener = vi.fn()
+    const unsubscribe = useStreamStats.subscribe(listener)
+    stats.recordKeyPress({ key: "k1", timestamp: 100 })
+    stats.recordKeyRelease({ key: "k1", timestamp: 120 })
+    expect(listener).not.toHaveBeenCalled()
+    intervalCallbacks[0]()
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(useStreamStats.getState().chartEvents).toHaveLength(1)
+    unsubscribe()
+  })
+
+  it("increments a known history total after a successful stop", async () => {
+    writeHistoryItemMock.mockResolvedValue(undefined)
+    useStreamStats.setState({ historyTotal: 4 })
+    const stats = useStreamStats.getState()
+    stats.start("time", 10)
+    stats.recordKeyPress({ key: "k1", timestamp: 100 })
+    stats.recordKeyRelease({ key: "k1", timestamp: 110 })
+    stats.recordKeyPress({ key: "k2", timestamp: 120 })
+    stats.recordKeyRelease({ key: "k2", timestamp: 130 })
+
+    await useStreamStats.getState().stop()
+
+    expect(writeHistoryItemMock).toHaveBeenCalledTimes(1)
+    expect(useStreamStats.getState().historyTotal).toBe(5)
+  })
+
+  it("keeps an unknown history total null after a successful stop", async () => {
+    writeHistoryItemMock.mockResolvedValue(undefined)
+    const stats = useStreamStats.getState()
+    stats.start("time", 10)
+    stats.recordKeyPress({ key: "k1", timestamp: 100 })
+    stats.recordKeyRelease({ key: "k1", timestamp: 110 })
+    stats.recordKeyPress({ key: "k2", timestamp: 120 })
+    stats.recordKeyRelease({ key: "k2", timestamp: 130 })
+
+    await useStreamStats.getState().stop()
+
+    expect(writeHistoryItemMock).toHaveBeenCalledTimes(1)
+    expect(useStreamStats.getState().historyTotal).toBeNull()
   })
 
   it("waits for held keys to release after the time limit and ignores later presses", async () => {

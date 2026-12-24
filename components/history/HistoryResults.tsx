@@ -176,7 +176,7 @@ export const HistoryResults = memo(function HistoryResults({
   return (
     <div
       ref={listRef}
-      className="min-h-0 flex-1 overflow-y-auto ml-4 pr-2 mr-2"
+      className="flex-1 overflow-y-auto ml-4 pr-2 mr-2"
       onScroll={onScroll}
     >
       <div className="relative" style={{ height: results.length * ITEM_HEIGHT }}>

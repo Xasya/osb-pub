@@ -21,7 +21,7 @@ import { buildShareUrl, buildShortShareUrl, SHARE_WORKER_URL, ShareRateLimitErro
 import { copyToClipboard } from "@/stream/share/clipboard"
 import { calculateResultMetrics } from "@/stream/core/analysis"
 
-import { useOnline } from "@/hooks/useOnline"
+import { useOffline } from "next/offline"
 
 import { formatDate } from "./format"
 import { RawDataDialog } from "./RawDataDialog"
@@ -92,7 +92,7 @@ function HoldToDeleteButton({ onDelete }: { onDelete: () => void }) {
       }}
     >
       <motion.div
-        className="absolute inset-y-0 left-0 bg-white/20"
+        className="absolute inset-y-0 left-0 bg-foreground/20"
         initial={false}
         animate={{ width: isHolding ? "100%" : 0 }}
         transition={{ duration: 0.6, ease: "linear" }}
@@ -128,7 +128,7 @@ export const ResultDetail = memo(function ResultDetail({
   sharedResult: StreamResult | null
   onDelete: () => void
 }) {
-  const isOnline = useOnline()
+  const isOffline = useOffline()
   const bindings = useKeyBindings((state) => state.bindings)
   const [shareMenuOpen, setShareMenuOpen] = useState(false)
   const [isShortLinkPending, setIsShortLinkPending] = useState(false)
@@ -208,11 +208,11 @@ export const ResultDetail = memo(function ResultDetail({
 
   return (
     <div className="flex ml-auto items-center gap-4 text-nowrap">
-      <div className="text-sm font-medium text-zinc-400">
+      <div className="text-sm font-medium text-foreground/50">
         {formatDate(result.date)}
       </div>
 
-      <div className="inline-flex items-center gap-1.5 rounded-md bg-white/5 px-2 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-400 ring-1 ring-white/[0.07]">
+      <div className="inline-flex items-center gap-1.5 rounded-md bg-foreground/5 px-2 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-foreground/50 ring-1 ring-foreground/7">
         {result.mode} ·{" "}
         {result.mode === "time" && result.duration + "s /"}{" "}
         {result.limit}
@@ -230,10 +230,10 @@ export const ResultDetail = memo(function ResultDetail({
           <div
             key={key}
             className={cn(
-              "inline-flex text-[.8rem] items-center rounded-md px-2.25 py-1 font-mono font-bold uppercase tracking-wider ring-1 text-zinc-200",
+              "inline-flex text-[.8rem] items-center rounded-md px-2.25 py-1 font-mono font-bold uppercase tracking-wider ring-1 text-foreground/80",
               key === "k1"
-                ? "ring-pink-400/20 bg-pink-400/5"
-                : "ring-sky-400/20 bg-sky-400/5",
+                ? "ring-pink-400/10 bg-pink-400/20"
+                : "ring-sky-400/10 bg-sky-400/20",
             )}
           >
             <p className="border-r pr-2 mr-2">
@@ -249,7 +249,7 @@ export const ResultDetail = memo(function ResultDetail({
       <div className="flex items-center gap-2 flex-1">
         <RawDataDialog result={result} />
 
-        {SHARE_WORKER_URL && isOnline ? <DropdownMenu
+        {SHARE_WORKER_URL && !isOffline ? <DropdownMenu
           open={shareMenuOpen}
           onOpenChange={(open) => {
             if (open || !shortLinkPending.current) setShareMenuOpen(open)

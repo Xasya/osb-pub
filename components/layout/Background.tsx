@@ -11,7 +11,7 @@ export default function Background() {
         "pointer-events-none fixed inset-0 -z-10 overflow-hidden",
         running
           ? "bg-[rgba(255,25,150,0.05)] transition-colors duration-250 ease-in-out"
-          : "bg-black",
+          : "bg-background",
       )}
     />
   )

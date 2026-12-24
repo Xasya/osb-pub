@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { StreamResult } from "@/stream"
+import { encodeEvents } from "@/stream/storage/eventEncoding"
 import * as db from "@/stream/storage/indexedDB"
 
 vi.mock("@/stream/storage/indexedDB", () => ({
@@ -20,6 +21,8 @@ import {
   writeHistoryItem,
 } from "@/stream/storage/history"
 
+afterEach(() => vi.unstubAllGlobals())
+
 const result = (id: string, date: number, timestamp = 100): StreamResult => ({
   id,
   date,
@@ -35,18 +38,18 @@ const result = (id: string, date: number, timestamp = 100): StreamResult => ({
 })
 
 const entry = (result: StreamResult) => {
-  const { id, ...value } = result
-  return { key: id, value }
+  const { id, events, ...value } = result
+  return { key: id, value: { ...value, events: encodeEvents(events) } }
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
-  Object.defineProperty(globalThis, "window", { configurable: true, value: {} })
+  vi.stubGlobal("window", {})
 })
 
 describe("history storage", () => {
   it("returns empty history server-side", async () => {
-    Reflect.deleteProperty(globalThis, "window")
+    vi.stubGlobal("window", undefined)
     expect(await readHistory()).toEqual([])
   })
   it("filters invalid records, normalizes events, and sorts newest first", async () => {
@@ -56,10 +59,7 @@ describe("history storage", () => {
       entry({ ...result("invalid-date", 3), date: Number.NaN }),
       entry({ ...result("invalid-metric", 3), bpm: Number.POSITIVE_INFINITY }),
       entry({ ...result("invalid-duration", 3), duration: 0.05 }),
-      entry({
-        ...result("invalid-event", 4),
-        events: [{ timestamp: -1, key: "k1", hold: 1 }],
-      }),
+      { key: "invalid-event", value: { ...entry(result("invalid-event", 4)).value, events: [[-1, 0, 1]] } },
       entry(result("new", 2, 500)),
     ])
     const history = await readHistory()
@@ -75,6 +75,16 @@ describe("history storage", () => {
       { timestamp: 0, key: "k1", hold: 25 },
       { timestamp: 798, key: "k2", hold: 40 },
     ])
+  })
+  it("rejects legacy object event arrays at runtime", async () => {
+    const { id, ...value } = result("legacy-events", 1)
+    getAllEntriesMock.mockResolvedValue([
+      { key: id, value: { ...value, events: [
+        { timestamp: 100, key: "k1", hold: 1 },
+        { timestamp: 200, key: "k2", hold: 1 },
+      ] } },
+    ])
+    expect(await readHistory()).toEqual([])
   })
   it("rounds event times and holds to milliseconds when storing", async () => {
     await writeHistoryItem({
@@ -96,9 +106,9 @@ describe("history storage", () => {
     expect(db.put).not.toHaveBeenCalled()
   })
   it("converts legacy object key bindings to the array format", async () => {
-    const { id, ...value } = result("legacy", 1)
+    const { key, value } = entry(result("legacy", 1))
     getAllEntriesMock.mockResolvedValue([
-      { key: id, value: { ...value, keyBinds: { k1: "KeyA", k2: "KeyS" } } },
+      { key, value: { ...value, keyBinds: { k1: "KeyA", k2: "KeyS" } } },
     ])
     expect((await readHistory())[0].keyBinds).toEqual(["KeyA", "KeyS"])
   })

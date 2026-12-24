@@ -1,6 +1,6 @@
 "use client"
 
-import { memo, useCallback, useEffect, useMemo, useState } from "react"
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
@@ -23,7 +23,7 @@ function HistoryPage() {
 
   const history = useStreamStats((state) => state.history)
   const stop = useStreamStats((s) => s.stop)
-  const loadHistory = useStreamStats((state) => state.loadHistory)
+  const historyLoaded = useStreamStats((state) => state.historyLoaded)
   const loadMoreHistory = useStreamStats((state) => state.loadMoreHistory)
   const historyHasMore = useStreamStats((state) => state.historyHasMore)
   const historyTotal = useStreamStats((state) => state.historyTotal)
@@ -36,6 +36,7 @@ function HistoryPage() {
   const [hovered, setHovered] = useState(false)
 
   const [isLoading, setIsLoading] = useState(true)
+  const stopRequestedRef = useRef(false)
 
   const handleResolvedShare = useCallback((result: StreamResult) => {
     setSelectedId(result.id)
@@ -44,14 +45,16 @@ function HistoryPage() {
   const { sharedResult } = useSharedResult({ onResolved: handleResolvedShare })
 
   useEffect(() => {
+    if (!historyLoaded || stopRequestedRef.current) return
+    stopRequestedRef.current = true
+
     stop()
-    loadHistory()
-      .catch(() => {
-        console.error
-        toast.error("Error load history")
+      .catch((error) => {
+        console.error(error)
+        toast.error("Error stopping benchmark")
       })
       .finally(() => setIsLoading(false))
-  }, [loadHistory])
+  }, [historyLoaded, stop])
 
   const selectedResult = useMemo(() => {
     if (
@@ -91,10 +94,10 @@ function HistoryPage() {
       transition={{ opacity: { duration: 0.25 } }}
       className="max-h-dvh flex flex-col overflow-hidden"
     >
-      <div className="h-16 border-b border-white/6 bg-linear-to-b from-white/2 to-transparent py-4">
+      <div className="h-16 border-b border-foreground/10 py-4">
         <div className="flex justify-between gap-4 pl-6 pr-4">
           <button
-            className="text-2xl font-bold text-zinc-50 hover:text-zinc-300 transition-colors cursor-pointer relative h-full min-w-22"
+            className="text-2xl font-bold text-foreground transition-colors cursor-pointer relative h-full min-w-22"
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => setHovered(false)}
             onClick={() => router.push("/")}
@@ -141,21 +144,21 @@ function HistoryPage() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
 
-            className="grid min-h-0 flex-1 overflow-hidden grid-cols-[300px_minmax(0,1fr)]"
+            className="grid flex-1 overflow-hidden grid-cols-[300px_minmax(0,1fr)]"
           >
-            <aside className="flex min-h-0 flex-col overflow-hidden border-white/8 py-4 border-r">
+            <aside className="flex flex-col overflow-hidden border-foreground/10 py-4 border-r">
               {history.length > 0 ? (
                 <div className="mb-2 w-full px-4">
                   <div className="flex gap-2">
                     <Button
                       variant="destructive"
-                      className="flex-1 bg-destructive/40! hover:bg-destructive/50! pr-1"
+                      className="flex-1 bg-destructive/30! hover:bg-destructive/40! pr-1"
                       onClick={() => setClearConfirmOpen((v) => !v)}
                     >
                       <Trash2 className="size-4" />
                       Clear all
                     </Button>
-                    <span className="ml-auto flex min-w-7 items-center justify-center rounded-md bg-muted border border-accent-foreground/10 px-2 my-px text-sm font-bold">
+                    <span className="ml-auto flex min-w-7 items-center justify-center rounded-md bg-muted border border-foreground/10 px-2 my-px text-sm font-bold">
                       {historyTotal ?? history.length}
                     </span>
                   </div>
@@ -218,7 +221,7 @@ function HistoryPage() {
               />
             </aside>
 
-            <section className="min-h-0 h-full min-w-0 overflow-y-auto overflow-x-hidden py-3 px-1.5 mx-1.5">
+            <section className="h-full overflow-y-auto overflow-x-hidden py-3 px-1.5 mx-1.5">
               {selectedResult ? <Charts events={selectedResult.events} /> : null}
             </section>
           </motion.div>

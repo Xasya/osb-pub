@@ -1,11 +1,11 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useSyncExternalStore } from "react"
+
+const subscribe = () => () => {}
+const getClientSnapshot = () => true
+const getServerSnapshot = () => false
 
 export const useHasHydrated = () => {
-  const [hasHydrated, setHasHydrated] = useState(false)
-  useEffect(() => {
-    setHasHydrated(true)
-  }, [])
-  return hasHydrated
+  return useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot)
 }

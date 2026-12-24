@@ -33,7 +33,7 @@ class BinaryWriter {
 
 class BinaryReader {
   private pos = 0
-  constructor(private view: Uint8Array) {}
+  constructor(private view: Uint8Array) { }
   get remaining() { return this.view.length - this.pos }
   readUint8() {
     if (!this.remaining) throw new Error("Unexpected end of share data")
@@ -77,7 +77,7 @@ function readZigZag(r: BinaryReader) {
 }
 function median(values: number[]) {
   if (!values.length) return 0
-  return values.slice().sort((a, b) => a - b)[values.length >> 1]
+  return Int32Array.from(values).sort()[values.length >> 1]
 }
 function packKeys(indices: number[]) {
   const out = new Uint8Array(Math.ceil((indices.length * KEY_BITS) / 8))
@@ -194,14 +194,53 @@ export function fromBase64Url(value: string) {
   const padded = value.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(value.length / 4) * 4, "=")
   return Uint8Array.from(atob(padded), (c) => c.charCodeAt(0))
 }
-export async function transformShareBytes(bytes: Uint8Array, stream: CompressionStream | DecompressionStream) {
-  const copy = new Uint8Array(bytes)
-  const out = new Blob([copy.buffer as ArrayBuffer]).stream().pipeThrough(stream)
-  return new Uint8Array(await new Response(out).arrayBuffer())
+const MAX_DECODED_BYTES = 8 * 1024 * 1024
+
+export async function transformShareBytes(
+  bytes: Uint8Array,
+  stream: CompressionStream | DecompressionStream,
+  maxOutput = Infinity,
+): Promise<Uint8Array> {
+  const writer = stream.writable.getWriter()
+  const writing = writer.write(bytes as BufferSource).then(() => writer.close())
+  writing.catch(() => { }) // ошибка придёт через reader
+
+  const reader = stream.readable.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    for (; ;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.length
+      if (total > maxOutput) throw new Error("Share data too large")
+      chunks.push(value)
+    }
+  } catch (error) {
+    await reader.cancel().catch(() => { })
+    throw error
+  }
+
+  const out = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    out.set(chunk, offset)
+    offset += chunk.length
+  }
+  return out
 }
+
 export async function decodeShare(value: string): Promise<StreamResult | null> {
-  try { return decodeResult(await transformShareBytes(fromBase64Url(value), new DecompressionStream("deflate-raw"))) }
-  catch { return null }
+  try {
+    const raw = await transformShareBytes(
+      fromBase64Url(value),
+      new DecompressionStream("deflate-raw"),
+      MAX_DECODED_BYTES,
+    )
+    return decodeResult(raw)
+  } catch {
+    return null
+  }
 }
 export async function isValidScorePayload(value: unknown): Promise<boolean> {
   if (typeof value !== "string" || !/^[A-Za-z0-9_-]+$/.test(value)) return false

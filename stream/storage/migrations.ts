@@ -1,4 +1,4 @@
-import { V8, V9, V10 } from "./migrations/index"
+import { V8, V9, V10, V11 } from "./migrations/index"
 
 export type MigrationTask = {
   version: number
@@ -128,12 +128,12 @@ export type MigrationContext = {
 
 export type MigrationDefinition = {
   version: number
-  run: (context: MigrationContext) => void
+  run: (context: MigrationContext, onDone?: () => void) => void
 }
 
 const STORE = "streamResults"
 
-const migrations: MigrationDefinition[] = [V8, V9, V10]
+const migrations: MigrationDefinition[] = [V8, V9, V10, V11]
 
 export function runMigrations(
   transaction: IDBTransaction,
@@ -155,7 +155,9 @@ export function runMigrations(
   }
 
   if (oldVersion < 10 && newVersion >= 10) {
-    V10.run(context)
+    V10.run(context, () => {
+      if (newVersion >= 11) V11.run(context)
+    })
     return
   }
 

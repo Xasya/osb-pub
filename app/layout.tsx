@@ -12,6 +12,7 @@ import { Analytics } from "@vercel/analytics/next"
 import { SpeedInsights } from "@vercel/speed-insights/next"
 //
 
+import { ThemeProvider } from "@/providers/theme-provider"
 import { SettingsProvider } from "@/providers/settings-provider"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import OsuCursor from "@/components/layout/OsuLazerCursor"
@@ -105,11 +106,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#0f0f14" },
-    { media: "(prefers-color-scheme: light)", color: "#0f0f14" },
-  ],
-  colorScheme: "dark",
+  themeColor: "#0f0f14",
+  colorScheme: "light dark",
 }
 
 const structuredData = {
@@ -124,7 +122,7 @@ const structuredData = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <SerwistProvider
-      swUrl="/sw/sw.js"
+      swUrl="/sw.js"
       cacheOnNavigation
       options={{ scope: "/" }}
     >
@@ -133,29 +131,29 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         suppressHydrationWarning
         className="h-full antialiased"
       >
-        <body className="min-h-full flex dark overflow-hidden" translate="no">
+        <body className="min-h-full flex overflow-hidden" translate="no">
           <script
             type="application/ld+json"
             dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
           />
 
-          {/* TODO: add light theme */}
-          {/* <ThemeProvider attribute="class" defaultTheme="dark"> */}
-          <SettingsProvider>
-            <TooltipProvider delayDuration={300}>
-              {process.env.NEXT_PUBLIC_VERCEL_ANALYTICS === "true" && <Analytics />}
-              {process.env.NEXT_PUBLIC_VERCEL_SPEED_INSIGHTS === "true" && <SpeedInsights />}
-              <Background />
-              <Toaster />
-              <OsuCursor />
+          {/* На самом деле, мне не нравится белая тема в текущем виде. */}
+          <ThemeProvider attribute="class" defaultTheme="dark" disableTransitionOnChange>
+            <SettingsProvider>
+              <TooltipProvider delayDuration={300}>
+                {process.env.NEXT_PUBLIC_VERCEL_ANALYTICS === "true" && <Analytics />}
+                {process.env.NEXT_PUBLIC_VERCEL_SPEED_INSIGHTS === "true" && <SpeedInsights />}
+                <Background />
+                <Toaster />
+                <OsuCursor />
 
-              <InputProvider>
-                <div className="flex-1">{children}</div>
-                <SideMenu />
-              </InputProvider>
-            </TooltipProvider>
-          </SettingsProvider>
-          {/* </ThemeProvider> */}
+                <InputProvider>
+                  <div className="flex-1">{children}</div>
+                  <SideMenu />
+                </InputProvider>
+              </TooltipProvider>
+            </SettingsProvider>
+          </ThemeProvider>
         </body>
       </html>
     </SerwistProvider>

@@ -3,7 +3,7 @@ import { normalizeKeyBinds, normalizeSingleTapEvents } from "./keyBinds"
 import { round } from "./metrics"
 import { calculateBpmFromMetrics } from "./metrics/bpm"
 import { calculateUnstableRateFromMetrics } from "./metrics/unstableRate"
-import { createRunMetrics, addMetricEvent, heldEvents } from "./engine"
+import { computeMetrics, heldEvents } from "./engine"
 import { v7 as uuidV7 } from "uuid"
 
 export function buildResult(run: RunState, keyBinds?: KeyBindings): StreamResult | null {
@@ -11,7 +11,7 @@ export function buildResult(run: RunState, keyBinds?: KeyBindings): StreamResult
     .slice()
     .sort((a, b) => a.timestamp - b.timestamp)
   const firstTimestamp = rawEvents.length > 0
-    ? Math.min(...rawEvents.map((event) => event.timestamp))
+    ? rawEvents[0].timestamp
     : 0
   const resultKeyBinds = normalizeKeyBinds(keyBinds?.k1, keyBinds?.k2)
   const events = normalizeSingleTapEvents(
@@ -46,10 +46,7 @@ export function buildResult(run: RunState, keyBinds?: KeyBindings): StreamResult
 }
 
 export function calculateResultMetrics(result: StreamResult) {
-  const metrics = result.events.reduce(
-    (current, event) => addMetricEvent(current, event),
-    createRunMetrics(),
-  )
+  const metrics = computeMetrics(result.events)
   return {
     bpm: result.bpm ?? round(calculateBpmFromMetrics(metrics)),
     unstableRate: result.unstableRate ?? round(calculateUnstableRateFromMetrics(metrics)),

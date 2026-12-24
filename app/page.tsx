@@ -33,12 +33,12 @@ const Stat = memo(function Stat({
     <div
       className={cn(
         "flex shrink-0 flex-col justify-center gap-0.5",
-        "border-r border-accent-foreground/10",
+        "border-r border-foreground/10",
         "last:border-r-0 pr-4 pb-2 last:pr-0",
         className,
       )}
     >
-      <div className="select-none text-[10px] font-semibold uppercase tracking-[0.12em] text-accent-foreground/40">
+      <div className="select-none text-[10px] font-semibold uppercase tracking-[0.12em] text-foreground/40">
         {label}
       </div>
 
@@ -46,8 +46,8 @@ const Stat = memo(function Stat({
         className={cn(
           "whitespace-nowrap font-mono text-[24px] font-bold leading-none",
           "tabular-nums tracking-tight text-foreground/90",
-          pink && "text-pink-400",
-          yellow && "text-yellow-200",
+          pink && "text-accent",
+          yellow && "text-yellow-text",
         )}
       >
         {value}
@@ -77,11 +77,11 @@ export default function MainPage() {
     live.running || live.tapCount > 0 ? live.unstableRate : (lastResultMetrics?.unstableRate ?? 0)
 
   return (
-    <motion.main
+    <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ opacity: { duration: 0.25 } }}
-      className="flex h-screen min-h-0 flex-col"
+      className="flex h-screen flex-col"
     >
       <AnimatePresence initial={false}>
         {sidebar && (
@@ -108,7 +108,7 @@ export default function MainPage() {
           className="flex-none overflow-hidden"
           aria-hidden="true"
         />
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col border-l py-4 px-2">
+        <div className="flex flex-1 flex-col border-l py-4 px-2">
 
           <div className="
             flex flex-col items-center justify-center gap-3
@@ -133,13 +133,13 @@ export default function MainPage() {
             </div>
           </div>
 
-          <div className="mt-3 min-h-0 min-w-0 flex-1 overflow-y-auto px-2">
+          <div className="mt-3 flex-1 overflow-y-auto px-2">
             <div className="w-full grid">
               <Charts flex={live.running} hideDistribution={live.running} hidePianoRoll={live.running} />
             </div>
           </div>
         </div>
       </div>
-    </motion.main>
+    </motion.div>
   )
 }

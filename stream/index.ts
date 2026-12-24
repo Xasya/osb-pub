@@ -15,7 +15,7 @@ export type {
 export { isValidStreamResult } from "./core/validation"
 export { useStreamStats } from "./store/useStreamStats"
 export { useInputEngine } from "./input/inputEngine"
-export { useKeyBindings } from "../hooks/useKeyBindings"
+export { useKeyBindings } from "@/hooks/useKeyBindings"
 
 export { formatKey } from "./input/inputEngine"
 export { buildPointsFromEvents } from "./core/metrics/points"

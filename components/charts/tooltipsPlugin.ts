@@ -130,7 +130,7 @@ export function createTooltipsPlugin(
 
   function renderAnimated(content: ReactNode, visible: boolean) {
     if (!root) return
-    // Нет контента — не рендерим пустую рамку
+
     if (isEmpty(content)) {
       root.render(null)
       return
@@ -145,14 +145,14 @@ export function createTooltipsPlugin(
             ? { duration: 0.16, ease: "easeOut" }
             : { duration: exitDuration, ease: "easeIn" },
           style: {
-            background: "rgba(27, 18, 27, 0.5)",
+            background: "light-dark(rgba(250, 245, 250, 0.92), rgba(27, 18, 27, 0.5))",
             padding: "10px 12px",
-            color: "#fff",
+            color: "var(--foreground)",
             borderRadius: "12px",
             fontSize: "12px",
             fontWeight: 500,
             boxShadow: "0 12px 30px rgba(0, 0, 0, 0.28)",
-            border: "1px solid rgba(255, 255, 255, 0.12)",
+            border: "1px solid color-mix(in oklab, var(--foreground) 12%, transparent)",
             backdropFilter: "blur(8px)",
           },
         },
@@ -174,7 +174,7 @@ export function createTooltipsPlugin(
     }
     if (!isShown) return
     isShown = false
-    // Анимируем закрытие на последнем валидном контенте
+
     renderAnimated(lastContent, false)
     if (hideTimer) window.clearTimeout(hideTimer)
     hideTimer = window.setTimeout(() => {

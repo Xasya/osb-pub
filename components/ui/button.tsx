@@ -20,7 +20,7 @@ const buttonVariants = cva(
           "bg-destructive/10 text-destructive-foreground hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",
         activeBind: "bg-muted text-muted-foreground border-white/10 border-2",
-        activePink: "bg-pink-500/15 border border-pink-300/50 text-white",
+        activePink: "bg-accent/10 border border-accent/50 text-white",
       },
       size: {
         default:

@@ -10,16 +10,19 @@ export function InputProvider({ children }: { children: React.ReactNode }) {
   const stop = useInputEngine((s) => s.stop)
   const load = useKeyBindings((s) => s.load)
   const { settings } = useSettings()
+  const { k1, k2 } = settings.keybinds
   const loadHistory = useStreamStats((s) => s.loadHistory)
 
   useEffect(() => {
-    load(settings.keybinds)
+    load({ k1, k2 })
+  }, [load, k1, k2])
+
+  useEffect(() => {
     loadHistory().catch(console.error)
     start()
-    console.debug("InputProvider mounted")
 
     return () => stop()
-  }, [load, loadHistory, settings.keybinds, start, stop])
+  }, [loadHistory, start, stop])
 
   return children
 }
